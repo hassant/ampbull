@@ -44,24 +44,24 @@ struct MenuState: Equatable {
         let hot = machine.thermal == .serious || machine.thermal == .critical
         let context = cooling && hot ? "\(power) · High temperature" : power
         guard let disabled = machine.sleepDisabled else { return ("questionmark.circle", "Sleep status unknown", context) }
+        let switchOff = ownsSleep ? "Change pending" : "Sleep allowed"
         if machine.lidClosed == nil {
-            let sleep = disabled && !ownsSleep ? "Sleep disabled elsewhere" : (disabled ? "Sleep disabled" : "Sleep allowed")
+            let sleep = disabled && !ownsSleep ? "Sleep disabled elsewhere" : (disabled ? "Sleep disabled" : switchOff)
             return ("questionmark.circle", "Lid state unknown", "\(power) · \(sleep)")
         }
         if disabled && !ownsSleep { return ("exclamationmark.triangle", "Sleep disabled elsewhere", context) }
         if machine.source == .unknown {
-            return ("questionmark.circle", power, disabled ? "Sleep still disabled" : "Sleep allowed")
+            return ("questionmark.circle", power, disabled ? "Sleep still disabled" : switchOff)
         }
         if cooling {
-            let detail = "\(power) · \(disabled ? "Sleep still disabled" : "Sleep allowed")"
+            let detail = "\(power) · \(disabled ? "Sleep still disabled" : switchOff)"
             guard hot else { return ("questionmark.circle", "Thermal state unknown", detail) }
             return ownsSleep ? ("clock", "Pausing for cooling", detail)
                              : ("thermometer", "Paused for cooling", detail)
         }
         if keepingAwake { return ("sun.max.fill", "Keeping Mac awake", power) }
-        if automatic && machine.source == .ac { return ("clock", "Sleep allowed", "\(power) · Change pending") }
-        if ownsSleep {
-            return ("clock", disabled ? "Sleep still disabled" : "Sleep allowed", "\(power) · Change pending")
+        if ownsSleep || (automatic && machine.source == .ac) {
+            return ("clock", disabled ? "Sleep still disabled" : "Change pending", power)
         }
         return ("moon", "Sleep allowed", power)
     }

@@ -29,7 +29,7 @@ func savedSleepDisabled(_ output: String) -> Bool? {
 }
 
 private extension Machine {
-    var closedOnBattery: Bool { source == .battery && lidClosed == true }
+    var readyForSleep: Bool { source == .battery && lidClosed == true && sleepDisabled == false }
 }
 
 final class PowerService {
@@ -37,7 +37,8 @@ final class PowerService {
     private let io: PowerIO
     private var state = State.idle
     private var skip = 0
-    private var pendingSleep = false
+    // nil means no request. At zero, keep checking on events and the normal idle timer.
+    private var pendingSleepRetries: Int?
     private var idleSeconds = 5
 
     init(_ io: PowerIO) { self.io = io }
@@ -81,25 +82,28 @@ final class PowerService {
             }
             release()
         case .missing:
-            if state != .idle { pendingSleep = false }
+            if state != .idle { pendingSleepRetries = nil }
             state = .idle
-            guard io.automatic else { pendingSleep = false; idleSeconds = 300; return }
+            guard io.automatic else { pendingSleepRetries = nil; idleSeconds = 300; return }
             let initial = io.machine
             idleSeconds = initial.source == .battery ? 60 : 5
-            checkPendingSleep(initial, justReleased: false)
+            checkPendingSleep(initial)
             guard eligible(initial, disabled: false) else { return }
-            guard io.saved() == false, eligible(io.machine, disabled: false), io.makeClaim() else {
+            let preflight = io.saved()
+            let fresh = io.machine
+            if pendingSleepRetries != nil, cancelsSleep(fresh, saved: preflight) { pendingSleepRetries = nil }
+            guard preflight == false, eligible(fresh, disabled: false), io.makeClaim() else {
                 skip = 4
                 return
             }
-            pendingSleep = false
+            pendingSleepRetries = nil
             let written = io.setDisabled(true)
             let saved = io.saved()
             if written, saved == true, eligible(readAfterWrite(true), disabled: true) {
                 state = .holding
             } else {
                 release()
-                if state == .idle && !pendingSleep { skip = 4 }
+                if state == .idle && pendingSleepRetries == nil { skip = 4 }
             }
         }
     }
@@ -113,7 +117,7 @@ final class PowerService {
         case .invalid: return false
         case .missing:
             state = .idle
-            pendingSleep = false
+            pendingSleepRetries = nil
             skip = 0
             return true
         case .owned: break
@@ -128,7 +132,7 @@ final class PowerService {
         }
         if !normal {
             // The lid can close while the old override is still in force. Decide after restoration.
-            pendingSleep = pendingSleep || current.sleepDisabled == true
+            if current.sleepDisabled == true { pendingSleepRetries = 3 }
             // A failed command can still change one or both settings.
             _ = io.setDisabled(false)
             guard io.saved() == false else { return false }
@@ -138,23 +142,42 @@ final class PowerService {
         guard io.removeClaim() else { return false }
         state = .idle
         // A stale claim at launch may have just been cleared on AC.
-        idleSeconds = io.automatic ? 1 : 300
+        let automatic = io.automatic
+        idleSeconds = automatic ? 1 : 300
         skip = 0
-        checkPendingSleep(current, justReleased: true)
+        // Heat can release the override on AC before the same closed Mac is unplugged.
+        if pendingSleepRetries != nil, current.readyForSleep {
+            pendingSleepRetries = nil
+            if io.machine.readyForSleep { io.sleepNow() }
+        } else if !automatic || current.lidClosed != true {
+            pendingSleepRetries = nil
+        }
         return true
     }
 
-    private func checkPendingSleep(_ current: Machine, justReleased: Bool) {
-        guard pendingSleep else { return }
-        pendingSleep = false
-        guard current.lidClosed == true, current.sleepDisabled == false else { return }
-        if current.source != .battery {
-            // Heat can release the override on AC before the same closed Mac is unplugged.
-            pendingSleep = io.automatic
-            return
+    private func cancelsSleep(_ machine: Machine, saved: Bool?) -> Bool {
+        machine.lidClosed == false || machine.sleepDisabled == true || saved == true || !io.automatic
+    }
+
+    private func checkPendingSleep(_ current: Machine) {
+        guard let retries = pendingSleepRetries else { return }
+        var fresh = current
+        var saved: Bool?
+        if current.readyForSleep {
+            saved = io.saved()
+            // Even a failed read can span a lid, power or override change.
+            fresh = io.machine
         }
-        guard justReleased || (io.saved() == false && io.automatic) else { return }
-        let fresh = io.machine
-        if fresh.closedOnBattery, fresh.sleepDisabled == false { io.sleepNow() }
+        if cancelsSleep(fresh, saved: saved) {
+            pendingSleepRetries = nil
+        } else if fresh.readyForSleep, saved == false {
+            pendingSleepRetries = nil
+            io.sleepNow()
+        } else if fresh.source == .ac {
+            idleSeconds = 5
+        } else if retries > 0 {
+            pendingSleepRetries = retries - 1
+            idleSeconds = 1
+        }
     }
 }

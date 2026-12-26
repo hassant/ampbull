@@ -38,7 +38,10 @@ Quitting from the installing account switches off Automatic. Reopen AmpBull from
 ## Installation didn’t finish
 
 - **“No rule to make target”** usually means Terminal is in the wrong folder. Repeat [step 3](install.md#3-open-the-folder-in-terminal) with the folder containing `Makefile`.
-- **“Already installed”** means AmpBull found an existing copy. Follow the removal steps below first.
+- **“The system service was installed”** means setup stopped after adding the background service. Keep the lid open and use the same Terminal folder.
+  - If the menu **was already installed or running**, or AmpBull **couldn’t check the menu service**, don’t remove the existing menu. Follow [system-only recovery](technical.md#system-only-recovery).
+  - If the new menu failed to start or activate, run `make uninstall`. Wait for removal to finish without errors before running `make install` again.
+- **“Already installed”** before the service was added means AmpBull found an existing copy. Use the original folder to remove that copy only if it’s yours.
 - **An administrator or background-service error:** keep the lid open. Don’t disable any macOS security protections. If you’re using a managed Mac, ask your IT team.
 
 ## Remove AmpBull
@@ -53,6 +56,6 @@ Don’t just drag the app to the Bin. That would leave its background service be
 make uninstall
 ```
 
-This removes the menu, login item, app and background service. It also checks that AmpBull has given up its sleep setting. If it reports a problem, keep the files and the lid open. Ask an administrator to check the [recovery steps](technical.md#recovery-after-a-failed-removal).
+This removes the menu, login item, app and background service. It also checks that AmpBull has given up its sleep setting. If Terminal tells you to retry removal, keep the lid open and leave the files in place. Wait 30 seconds, then run `make uninstall` again. If it still fails, ask an administrator to check the [recovery steps](technical.md#recovery-after-a-failed-removal).
 
 To update, remove the old version first and [install the new one](install.md).

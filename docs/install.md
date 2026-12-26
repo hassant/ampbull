@@ -46,7 +46,7 @@ make install
 
 AmpBull builds and checks itself first. You’ll see lines of text scroll past. When Terminal asks for **Password**, type your Mac login password and press **Return**. Nothing appears while you type, not even dots. That’s normal.
 
-The installer adds AmpBull to **Applications**, starts its background service and puts the menu in your login items. It selects **Automatic (AC Only)** after both parts start. If you see an error, leave the lid open and [check the help guide](help.md).
+The installer adds AmpBull to **Applications**, starts its background service and puts the menu in your login items. It selects **Automatic (AC Only)** after both parts start. If you see an error, leave the lid open and [check the recovery steps](help.md#installation-didnt-finish) before trying again.
 
 ## 5. Check that it worked
 

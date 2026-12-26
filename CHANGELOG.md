@@ -4,8 +4,12 @@ Download the [latest published version](https://github.com/hassant/ampbull/relea
 
 ## 1.0.1 (unreleased)
 
-- **Unplugging after a heat pause.** If the lid stays closed, AmpBull rechecks the sleep setting when it can't read it straight away. Briefly reconnecting the charger during that check no longer cancels the next unplug. AmpBull only asks for sleep after confirming battery power and a cleared override.
+- **Unplugging after a heat pause.** If the lid stays closed, AmpBull retries when it can’t read the sleep setting. If you reconnect the charger during that check, AmpBull checks again the next time you unplug. It only asks for sleep after confirming battery power and a cleared override.
 - **Clearer menu messages.** The menu says **Change pending** while AmpBull is still applying a change. Before putting your Mac away, choose **Allow Normal Sleep** and wait for **Sleep allowed**.
+- **Easier recovery after setup fails.** If the menu won’t start, AmpBull removes the login item it just created. If the background service was installed, keep the lid open and follow the [recovery steps](docs/help.md#installation-didnt-finish) before retrying.
+- **Safer removal.** If AmpBull can’t confirm the background service has stopped, it keeps the recovery files and tells you to retry. It won’t start another copy to change the sleep setting.
+
+**Updating from 1.0.0:** Keep the lid open. [Remove the old version](docs/help.md#remove-ampbull) from its original folder, then follow the [installation guide](docs/install.md) for the new version.
 
 ## 1.0.0
 

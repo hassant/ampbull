@@ -1,0 +1,14 @@
+name: Suggest an improvement
+description: Share an idea for the app or its instructions.
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+      description: Describe the problem and how a change would help.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How would you like it to work?

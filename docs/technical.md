@@ -1,0 +1,77 @@
+# How AmpBull works
+
+[Home](../README.md) · [Install](install.md) · [Help and removal](help.md)
+
+The app and command line share an unprivileged Swift client. A separate `launchd` service makes the system-level change required for closed-lid operation. The normal [idle-sleep assertion](https://developer.apple.com/documentation/iokit/kiopmassertiontypepreventuseridlesystemsleep) alone does not cover closing a MacBook. See the [glossary](../GLOSSARY.md) for terminology.
+
+## Build and test
+
+Use a local checkout and current Apple developer tools. Run as the signed-in user, not root.
+
+```sh
+make build     # Compile for the current Mac and sign locally
+make check     # Build, test and check deployment without installing
+```
+
+`make build` produces `.build/AmpBull.app` and `.build/ampbulld`. It renders the Finder icon from the menu artwork, packages all ten representations with `iconutil` and signs the complete bundle. `LSMinimumSystemVersion` sets the deployment target for both executables.
+
+`make check` exercises power transitions, thermal safeguards, notifications, the CLI and native menu. It validates the property lists, binary targets, signatures and icon set. It stages the signed files in a temporary directory with simulated job control and recovery. The checks do not install services or change power settings. ShellCheck runs when available.
+
+GitHub runs `make check` on a standard macOS runner for pull requests targeting `main` and pushes to `main`. Passing CI does not qualify physical hardware. Official releases currently provide source archives, not a signed and notarised installer. Local signatures are for the Mac that built the software.
+
+## Command line
+
+```sh
+ampbull status   # Mode, power source, lid, thermal state, live override and ownership
+ampbull off      # Release AmpBull's override
+ampbull auto     # Select Automatic, subject to the power and heat checks
+```
+
+If `/usr/local/bin` is not in your `PATH`, use `/usr/local/bin/ampbull`. An off setting is not proof of sleep: other applications, system assertions and connected displays can still affect it. There is no battery force-on setting. The app neither controls the screen lock nor changes display brightness.
+
+## Power policy
+
+Automatic requires IOKit to report AC power, a readable lid and sleep switch, and a nominal or fair thermal state. An adapter can supply power without charging the battery. Battery, UPS and unknown sources do not qualify. Serious, critical and unknown thermal levels block the override. The thermal guard never requests sleep on AC.
+
+- The menu and CLI run as the console user. They request Automatic by creating an empty directory in a dedicated control directory. They never run privileged commands. The menu uses notifications and short retries during changes. It has no repeating refresh timer in a settled state with healthy observers. A missing observer triggers a 60-second fallback.
+- A root service listens for changes to power source, thermal state and mode. When the menu receives a wake notification, it asks the service to check again. The hint carries no settings. The service reads the actual state itself.
+- The service schedules fallback checks for missed events: about 5 seconds while holding the override, 60 seconds on battery and 5 minutes when off. Recovery or unavailable power or mode observers use a one-second interval. Stable operation needs no repeated `pmset` commands.
+- The sleep switch is **system-wide**, not scoped to the charger. The service checks the saved and live switch before taking a root-owned claim. It runs `/usr/bin/pmset -a disablesleep 1` or `0` on transitions and verifies both readings, allowing for delayed live updates. It will not take over an existing override.
+- On loss of AC, excess heat, unreadable sensors, opt-out or shutdown, the service releases its own override. After release it checks for a closed lid, battery power and a cleared override before requesting sleep. If heat caused a release on AC while the lid was closed, the running service rechecks these conditions on unplug. It cancels the pending request if it detects an open lid, a different override or Automatic turned off. Plugging in is not a guaranteed wake trigger.
+- `launchd` restarts the service after a crash. A claim survives a crash so the replacement can reconcile it. Do not delete the helper, claim or job by hand. A failed write or loss of the service can otherwise leave the persistent switch on, including across reboot.
+
+## Verify the installed state
+
+```sh
+ampbull status
+/usr/bin/pmset -g batt
+/usr/bin/pmset -g | grep SleepDisabled
+/usr/sbin/ioreg -r -c IOPMrootDomain -d 1 | grep -E 'SleepDisabled|AppleClamshellState'
+launchctl print system/com.hassant.ampbull.powerd
+launchctl print "gui/$(id -u)/com.hassant.ampbull.menu"
+```
+
+On AC in Automatic with normal readings, expect an AmpBull claim, a live override of `on` and saved `SleepDisabled 1`. Off, on battery or paused for heat, expect no claim, `off` and `0`. A clean system can omit the saved key. If readings disagree, keep the lid open. Start with `ampbull off`. If another app owns the override, use that app to release it.
+
+## Recovery after a failed removal
+
+Start with [normal removal](help.md#remove-ampbull). The uninstaller clears the opt-in and stops the service. It verifies restoration of a claimed override before deleting system files. If restoration fails, it retains the recovery files and attempts to restart the service with Automatic off. Keep the lid open. Verify the service and both readings above before retrying removal.
+
+**Only if you have confirmed that AmpBull left the switch on and its service is stopped**, use `sudo /usr/bin/pmset -a disablesleep 0`. This changes a system-wide setting. Do not use it to override another controller. Recheck both readings before closing the lid.
+
+## Installed files
+
+| Installed component | Location |
+| --- | --- |
+| Menu and command-line executable | `/Applications/AmpBull.app` |
+| CLI link | `/usr/local/bin/ampbull` |
+| User login item | `~/Library/LaunchAgents/com.hassant.ampbull.menu.plist` |
+| Service job | `/Library/LaunchDaemons/com.hassant.ampbull.powerd.plist` |
+| Service executable | `/Library/PrivilegedHelperTools/com.hassant.ampbull.powerd` |
+| Control and ownership directories | `/private/var/db/com.hassant.ampbull` |
+
+## Physical qualification
+
+In an attended trial on one Apple silicon MacBook, the Mac stayed reachable from a second device while locked, plugged in and closed without an external display. After unplugging, macOS recorded battery sleep, a short background wake and further sleep before the lid opened. Automatic resumed on AC. This trial did not test other hardware, heat events or restart behaviour.
+
+Save your work first. With supervision and a second device, confirm the locked Mac stays reachable on AC with the lid closed. Then confirm the lid is registered closed **before** disconnecting every power source. Wait at least 30 seconds before reopening on battery. Check `pmset -g log` for an actual sleep between those events, and confirm both saved and live overrides are off. A disconnected remote client alone is inconclusive. Test thermal policy with simulations, not by heating a real Mac.

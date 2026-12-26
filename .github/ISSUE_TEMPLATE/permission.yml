@@ -1,0 +1,14 @@
+name: Request permission to sell or distribute AmpBull
+description: Ask before offering the app, source or a modified version to others.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This request is public. Do not include confidential information. A request does not grant permission. You need prior written approval from Hassan Tariq under the [AmpBull license](https://github.com/hassant/ampbull/blob/main/LICENSE).
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like permission to do?
+      description: Describe the version, any changes, who would receive it and whether you would charge a fee.
+    validations:
+      required: true

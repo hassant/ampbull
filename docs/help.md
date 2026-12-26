@@ -19,7 +19,7 @@ AmpBull lives in the menu bar at the top of the screen. Opening it doesn’t bri
 | --- | --- |
 | **Keeping Mac awake** | AmpBull is active. Lock the screen before closing the lid. |
 | **Sleep allowed** | AmpBull isn’t keeping the Mac awake. This doesn’t mean the Mac is already asleep. |
-| **Change pending** or **Sleep still disabled** | Keep the lid open and check again in a few seconds. If it doesn’t settle, choose **Allow Normal Sleep**. |
+| **Change pending** or **Sleep still disabled** | AmpBull hasn’t confirmed the change. Keep the lid open. If you’re packing up, choose **Allow Normal Sleep** and wait for **Sleep allowed**. If the message persists, [check the sleep settings](technical.md#verify-the-installed-state). |
 | **Pausing for cooling** | AmpBull is trying to release its hold. Check again before closing the lid. |
 | **Paused for cooling** | Leave the Mac open on a hard, ventilated surface. Automatic can resume when the Mac cools down. |
 | **Sleep disabled elsewhere** | Another app or setting is preventing sleep. Stop that controller before using AmpBull. |

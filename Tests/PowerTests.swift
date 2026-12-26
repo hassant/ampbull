@@ -104,18 +104,73 @@ enum PowerTests {
                 precondition(io.claim == .owned && io.writes == [true, false, true])
             }
         }
-        test("cancel-sleep-after-thermal-release") { _, _ in
-            let changes: [(Simulation) -> Void] = [
-                { $0.lid = false }, { $0.automatic = false }, { $0.live = true },
-                { $0.stored = true }, { $0.stored = nil }, { $0.onRead = { $0.source = .ac } }
+        func releaseForHeat(_ io: Simulation, _ service: PowerService) {
+            service.tick()
+            io.lid = true
+            io.thermal = .critical
+            service.tick()
+            precondition(io.claim == .missing && io.writes == [true, false] && io.sleeps == 0)
+        }
+        test("deferred-sleep-recovery") { _, _ in
+            let interruptions: [(String, (Simulation) -> Void)] = [
+                ("failed saved read", { $0.stored = nil }),
+                ("second unplug after reconnect during saved read", { $0.onRead = { $0.source = .ac } }),
+                ("unknown power", { $0.onRead = { $0.source = .unknown } }),
+                ("unknown lid", { $0.lid = nil }), ("unknown live switch", { $0.live = nil })
             ]
-            for change in changes {
+            var failures: [String] = []
+            for (name, interrupt) in interruptions {
                 let io = Simulation()
                 let service = PowerService(io)
+                releaseForHeat(io, service)
+                io.source = .battery
+                interrupt(io)
                 service.tick()
+                io.onRead = nil
+                let interruptedReads = io.reads
+                for _ in 0..<3 { service.tick() }
+                precondition(io.sleeps == 0 && io.writes == [true, false])
+                if io.source == .ac { precondition(io.reads == interruptedReads) }
+                io.source = .battery
                 io.lid = true
-                io.thermal = .critical
+                io.live = false
+                io.stored = false
+                let reads = io.reads
+                for _ in 0..<5 { service.tick() }
+                if io.sleeps != 1 || io.reads != reads + 1 {
+                    failures.append("\(name) (\(io.sleeps) sleeps, \(io.reads - reads) reads)")
+                }
+                precondition(io.claim == .missing && io.writes == [true, false])
+            }
+            if !failures.isEmpty {
+                print("FAIL deferred sleep after \(failures.joined(separator: ", "))")
+                exit(1)
+            }
+        }
+        test("bounded-deferred-sleep-retries") { io, service in
+            releaseForHeat(io, service)
+            io.source = .battery
+            io.stored = nil
+            for _ in 0..<3 {
                 service.tick()
+                precondition(service.fallbackSeconds == 1)
+            }
+            for _ in 0..<5 {
+                service.tick()
+                precondition(service.fallbackSeconds == 60 && io.sleeps == 0)
+            }
+            io.stored = false
+            service.tick()
+            precondition(io.sleeps == 1 && io.writes == [true, false] && service.fallbackSeconds == 60)
+        }
+        let cancellations: [(Simulation) -> Void] = [
+            { $0.lid = false }, { $0.automatic = false }, { $0.live = true }, { $0.stored = true }
+        ]
+        test("cancel-sleep-after-thermal-release") { _, _ in
+            for change in cancellations {
+                let io = Simulation()
+                let service = PowerService(io)
+                releaseForHeat(io, service)
                 change(io)
                 service.tick()
                 io.lid = true
@@ -123,6 +178,41 @@ enum PowerTests {
                 service.tick()
                 precondition(io.sleeps == 0 && io.writes == [true, false])
             }
+        }
+        test("cancel-sleep-during-or-after-failed-read") { _, _ in
+            for change in cancellations {
+                for duringRead in [true, false] {
+                    let io = Simulation()
+                    let service = PowerService(io)
+                    releaseForHeat(io, service)
+                    io.source = .battery
+                    io.stored = nil
+                    if duringRead { io.onRead = change }
+                    service.tick()
+                    io.onRead = nil
+                    if !duringRead {
+                        change(io)
+                        service.tick()
+                    }
+                    let reads = io.reads
+                    io.lid = true
+                    io.automatic = true
+                    io.live = false
+                    io.stored = false
+                    for _ in 0..<5 { service.tick() }
+                    precondition(io.sleeps == 0 && io.reads == reads && io.writes == [true, false])
+                }
+            }
+        }
+        test("cancel-sleep-on-saved-override-while-cooling") { io, service in
+            releaseForHeat(io, service)
+            io.thermal = .nominal
+            io.stored = true
+            service.tick()
+            io.stored = false
+            io.source = .battery
+            for _ in 0..<8 { service.tick() }
+            precondition(io.sleeps == 0 && io.claim == .missing && io.writes == [true, false])
         }
         test("heat-during-enable") { io, service in
             io.onWrite = { power, enabling in

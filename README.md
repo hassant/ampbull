@@ -18,7 +18,7 @@ When you unplug, AmpBull lets your Mac sleep normally again. If the lid is alrea
 4. **Lock your screen** with **Control + Command + Q**. Wait for the lock screen, then close the lid.
 
 > [!IMPORTANT]
-> AmpBull doesn’t lock your Mac. Never put an awake MacBook in a bag. Before packing it, choose **Allow Normal Sleep** and check that the menu says **Sleep allowed**.
+> AmpBull doesn’t lock your Mac. Never put an awake MacBook in a bag. Before packing it, choose **Allow Normal Sleep**. Keep the lid open while the menu says **Change pending**. Wait for **Sleep allowed**. This means AmpBull has released its hold, not that the Mac is already asleep.
 
 ## What the bull tells you
 
@@ -41,7 +41,7 @@ When you unplug, AmpBull lets your Mac sleep normally again. If the lid is alrea
 
 You’ll need a MacBook running macOS 13 or newer, administrator access and Apple’s free developer tools. This version builds on your Mac. There’s no one-click installer yet.
 
-The [step-by-step guide](docs/install.md) explains what to click, what to type and when to expect a password prompt. Already installed? See [troubleshooting and removal](docs/help.md).
+The [step-by-step guide](docs/install.md) explains what to click, what to type and when to expect a password prompt. Already installed? Check the [release notes](CHANGELOG.md) and [update instructions](docs/help.md#remove-ampbull).
 
 ## Feedback and permissions
 

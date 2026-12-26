@@ -35,7 +35,14 @@ enum MenuTests {
         precondition(active.keepingAwake && !active.releaseConfirmed)
         precondition(state(.ac, disabled: true, owned: true, lidClosed: true).status.title == active.status.title)
         let waiting = state(.ac, disabled: false)
-        precondition(waiting.status.symbol == "clock" && waiting.status.title == "Sleep allowed")
+        for pending in [waiting, state(.ac, disabled: false, owned: true),
+                        state(.ac, disabled: false, automatic: false, owned: true),
+                        state(.battery, disabled: false, owned: true)] {
+            precondition(!pending.releaseConfirmed && pending.status.symbol == "clock")
+            precondition(pending.status.title == "Change pending")
+            controller.display(pending)
+            precondition(!controller.menu.items[0].title.contains("Sleep allowed"))
+        }
         let battery = state(.battery, disabled: false)
         precondition(battery.status.detail == "Battery" && battery.status.title == "Sleep allowed")
         let unplugged = state(.battery, disabled: true, owned: true)
@@ -54,8 +61,12 @@ enum MenuTests {
         }
         precondition(!state(.ac, disabled: false, automatic: false, lidClosed: nil).releaseConfirmed)
         precondition(!state(.ac, disabled: true, automatic: false).releaseConfirmed)
-        precondition(!state(.ac, disabled: false, automatic: false, owned: true).releaseConfirmed)
-        precondition(state(.ac, disabled: false, automatic: false).releaseConfirmed)
+        for unknown in [state(.unknown, disabled: false, owned: true),
+                        state(.ac, disabled: false, owned: true, lidClosed: nil)] {
+            precondition(!unknown.status.detail.contains("Sleep allowed"))
+        }
+        let released = state(.ac, disabled: false, automatic: false)
+        precondition(released.releaseConfirmed && released.status.title == "Sleep allowed")
 
         for heat in [ProcessInfo.ThermalState.serious, .critical] {
             let hot = state(.ac, disabled: false, thermal: heat)
@@ -68,7 +79,7 @@ enum MenuTests {
                 let releasing = state(.ac, disabled: disabled, owned: true, thermal: heat)
                 precondition(!releasing.keepingAwake)
                 precondition(releasing.status.title == "Pausing for cooling")
-                precondition(releasing.status.detail == (disabled ? "AC power · Sleep still disabled" : "AC power · Sleep allowed"))
+                precondition(releasing.status.detail == (disabled ? "AC power · Sleep still disabled" : "AC power · Change pending"))
                 precondition(releasing.nextSample(after: 0, observing: true, quitting: false) == 1)
                 precondition(releasing.nextSample(after: 3, observing: true, quitting: false) == nil)
                 precondition(releasing.nextSample(after: 3, observing: true, quitting: true) == 1)

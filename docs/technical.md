@@ -15,7 +15,7 @@ make check     # Build, test and check deployment without installing
 
 `make build` produces `.build/AmpBull.app` and `.build/ampbulld`. It renders the Finder icon from the menu artwork, packages all ten representations with `iconutil` and signs the complete bundle. `LSMinimumSystemVersion` sets the deployment target for both executables.
 
-`make check` exercises power transitions, thermal safeguards, notifications, the CLI and native menu. It validates the property lists, binary targets, signatures and icon set. It stages the signed files in a temporary directory with simulated job control and recovery. The checks do not install services or change power settings. ShellCheck runs when available.
+`make check` exercises power transitions, thermal safeguards, notifications, the CLI and native menu. It validates the property lists, binary targets, signatures, icon set and release notes for the bundle version. It stages the signed files in a temporary directory and checks failed startup, rollback and removal with job-control fixtures. The checks do not install services or change power settings. ShellCheck runs when available.
 
 GitHub runs `make check` on a standard macOS runner for pull requests targeting `main` and pushes to `main`. Passing CI does not qualify physical hardware. Official releases currently provide source archives, not a signed and notarised installer. Local signatures are for the Mac that built the software.
 
@@ -54,9 +54,21 @@ launchctl print "gui/$(id -u)/com.hassant.ampbull.menu"
 
 On AC in Automatic with normal readings, expect an AmpBull claim, a live override of `on` and saved `SleepDisabled 1`. Off, on battery or paused for heat, expect no claim, `off` and `0`. A clean system can omit the saved key. If readings disagree, keep the lid open. Start with `ampbull off`. If another app owns the override, use that app to release it.
 
+## System-only recovery
+
+Use this only if installation reported **The system service was installed** and the menu was already present or could not be checked. Keep the lid open. In the same account and source folder, remove the newly added system files without touching the existing menu job or login item:
+
+```sh
+sudo /bin/bash Scripts/system.sh uninstall "$(id -u)"
+```
+
+This removes the system service, app and command-line link. Resolve the existing menu conflict before trying another install. For a completed installation, use [normal removal](help.md#remove-ampbull) instead.
+
 ## Recovery after a failed removal
 
-Start with [normal removal](help.md#remove-ampbull). The uninstaller clears the opt-in and stops the service. It verifies restoration of a claimed override before deleting system files. If restoration fails, it retains the recovery files and attempts to restart the service with Automatic off. Keep the lid open. Verify the service and both readings above before retrying removal.
+Start with [normal removal](help.md#remove-ampbull). The uninstaller clears the opt-in and unloads the service. It checks the reported process ID and the root service executable, even on a retry when the job is no longer listed. If the service query fails, the process check fails or the old process is still running after 30 seconds, removal stops before a second helper can run. Keep the lid open and the recovery files in place.
+
+Once shutdown is confirmed, the uninstaller verifies restoration of a claimed override before deleting system files. If restoration fails, it retains the recovery files and attempts to restart the service with Automatic off. Verify the service and both readings above before retrying removal.
 
 **Only if you have confirmed that AmpBull left the switch on and its service is stopped**, use `sudo /usr/bin/pmset -a disablesleep 0`. This changes a system-wide setting. Do not use it to override another controller. Recheck both readings before closing the lid.
 

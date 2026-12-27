@@ -12,6 +12,12 @@ codesign --verify --strict -R='identifier "com.hassant.ampbull.powerd"' .build/a
 [[ $(plutil -extract LSUIElement raw -o - "$app/Contents/Info.plist") == true ]]
 [[ $(plutil -extract CFBundleDisplayName raw -o - "$app/Contents/Info.plist") == AmpBull ]]
 [[ $(plutil -extract CFBundleExecutable raw -o - "$app/Contents/Info.plist") == AmpBull ]]
+version=$(plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist")
+awk -v version="$version" '
+    /^## / { current = ($2 == version) }
+    current && /^- [^[:space:]]/ { found = 1 }
+    END { exit !found }
+' CHANGELOG.md || { echo "Missing release notes for AmpBull $version" >&2; exit 1; }
 [[ $(plutil -extract CFBundleIconFile raw -o - "$app/Contents/Info.plist") == AmpBull.icns ]]
 icon=$app/Contents/Resources/AmpBull.icns
 [[ -s $icon ]]
@@ -56,14 +62,12 @@ for size in 16 32 128 256 512; do
     done
 done
 echo 'PASS Finder icon metadata and ten standard image representations'
-label=com.hassant.ampbull.powerd
 account=$EUID
 state=$fixture/state
 app=$fixture/AmpBull.app
 client=$app/Contents/MacOS/AmpBull
 helper=$fixture/helper
 cli=$fixture/ampbull
-job=$fixture/$label.plist
 
 pmset() { printf '%s\n' "$settings"; }
 settings=$'System-wide power settings:\nCurrently in use:'
@@ -78,9 +82,9 @@ if (settings='System-wide power settings:'; saved_is_clear); then exit 1; fi
 sleep() { :; }
 launchctl() { printf '%s\n' "$reply"; }
 reply=$'\tstate = running\n\t\tstate = active'
-require_running system/fixture
+wait_until_running system/fixture
 reply=$'\tstate = not running\n\t\tstate = running'
-if (require_running system/fixture) 2>/dev/null; then exit 1; fi
+if wait_until_running system/fixture; then exit 1; fi
 (
     absent() { return 0; }
     launchctl() { [[ $2 == "system/$peer" ]]; }
@@ -95,7 +99,54 @@ if (require_running system/fixture) 2>/dev/null; then exit 1; fi
 )
 echo 'PASS controller conflicts, saved settings and launchd startup checks'
 
+(
+    HOME=$fixture/home
+    label=com.hassant.ampbull.menu
+    agent=$HOME/Library/LaunchAgents/$label.plist
+    loaded=$fixture/menu-loaded
+    launchctl() {
+        case $1:$2 in
+            print:system/com.hassant.ampbull.powerd) echo 'state = running' ;;
+            "print:gui/$EUID/$label")
+                if [[ $startup == unknown ]]; then return 1; fi
+                if [[ ! -e $loaded ]]; then echo "Could not find service \"$label\"" >&2; return 113; fi
+                if [[ $startup == ready ]]; then echo 'state = running'; else echo 'state = not running'; fi ;;
+            "bootstrap:gui/$EUID")
+                [[ $startup != refused && $3 == "$agent" ]] || return 1
+                touch "$loaded" ;;
+            "bootout:gui/$EUID/$label") [[ $startup != stuck ]] && rm -f "$loaded" ;;
+            *) return 1 ;;
+        esac
+    }
+    for startup in refused timeout; do
+        if (install_menu) 2>/dev/null || ! absent "$agent" || ! absent "$loaded"; then
+            echo "FAIL menu rollback after startup $startup" >&2
+            exit 1
+        fi
+    done
+    startup=stuck
+    if (install_menu) 2>/dev/null || ! absent "$agent" || [[ ! -e $loaded ]]; then
+        echo 'FAIL failed bootout left a new login item on disk' >&2
+        exit 1
+    fi
+    startup=unknown
+    if (install_menu) 2>/dev/null; then exit 1; fi
+    absent "$agent"
+    [[ -f $loaded ]]
+    startup=ready
+    if (install_menu) 2>/dev/null; then exit 1; fi
+    absent "$agent"
+    rm "$loaded"
+    install_menu
+    if (install_menu) 2>/dev/null; then exit 1; fi
+    [[ -f $loaded ]]
+    cmp "Resources/$label.plist" "$agent"
+)
+echo 'PASS menu rollback, retry and existing login item preservation'
+
 # Copy the real signed files without changing ownership, using only the temporary destinations above.
+label=com.hassant.ampbull.powerd
+job=$fixture/$label.plist
 install() {
     if [[ $1 == -d ]]; then mkdir -m 755 "${!#}"; else /usr/bin/install -m "$2" "${@: -2}"; fi
 }
@@ -117,10 +168,18 @@ mkdir "$state/control/automatic" "$state/owned"
 rm "$helper"
 printf '#!/bin/bash\nexit 1\n' > "$helper"
 chmod 755 "$helper"
+job_status=0
+job_info=$'state = running\npid = 123'
+process_status=1
+bootout_status=0
+pgrep() {
+    [[ $1 == -u && $2 == 0 && $3 == -f && $4 == "^${helper//./[.]}"* ]] || return 2
+    return "$process_status"
+}
 launchctl() {
     case $1 in
-        print) echo 'state = running'; echo 'pid = 123' ;;
-        bootout) [[ ! -d $state/control/automatic ]] && touch "$fixture/stopped" ;;
+        print) printf '%s\n' "$job_info"; return "$job_status" ;;
+        bootout) [[ $bootout_status == 0 && ! -d $state/control/automatic ]] && touch "$fixture/stopped" ;;
         bootstrap) [[ -e $fixture/stopped && -d $state/owned ]] && touch "$fixture/recovery" ;;
         *) return 1 ;;
     esac
@@ -134,7 +193,34 @@ cat > "$helper" <<'RELEASE'
 RELEASE
 if (kill() { return 0; }; stop_service) 2>/dev/null; then exit 1; fi
 [[ -d $state/owned ]]
+must_keep_claim() {
+    if (stop_service) 2>/dev/null || [[ ! -d $state/owned ]]; then
+        echo "FAIL released without confirming shutdown: $1" >&2
+        exit 1
+    fi
+}
+bootout_status=1
+must_keep_claim 'bootout failed'
+bootout_status=0
+job_status=1
+job_info='Could not query the service'
+must_keep_claim 'service query failed'
+job_status=113
+must_keep_claim 'unrecognised service response'
+job_status=0
+job_info='state = running'
+process_status=0
+must_keep_claim 'missing PID with a running helper'
+# On a retry the job can be gone before its previous process has exited.
+job_status=113
+job_info="Could not find service \"$label\" in domain for system"
+must_keep_claim 'helper still exiting after bootout'
+process_status=2
+must_keep_claim 'process lookup failed'
+process_status=0
+sleep() { [[ -d $state/owned ]] || exit 1; process_status=1; }
 stop_service
+[[ $process_status == 1 ]]
 remove_files
 for file in "$app" "$helper" "$job" "$state" "$cli"; do absent "$file"; done
 echo 'PASS staged installation, rollback, single-writer shutdown and failed-release recovery'

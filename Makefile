@@ -45,7 +45,10 @@ check: build test
 install: check
 	/bin/bash Scripts/menu.sh preflight
 	sudo /bin/bash Scripts/system.sh install "$$(id -u)"
-	/bin/bash Scripts/menu.sh install
+	/bin/bash Scripts/menu.sh install || { \
+		echo 'AmpBull: The system service was installed. Keep the lid open and follow the recovery steps in docs/help.md before retrying.' >&2; \
+		exit 1; \
+	}
 
 uninstall:
 	/bin/bash Scripts/menu.sh uninstall

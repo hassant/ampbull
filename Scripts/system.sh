@@ -62,22 +62,31 @@ install_files() {
     trap - ERR
 }
 
+service_running() {
+    local pid=$1 status=0
+    if [[ $pid =~ ^[1-9][0-9]*$ ]] && kill -0 "$pid" 2>/dev/null; then return 0; fi
+    # A retry after bootout may no longer have a launchd PID. Check the full executable path.
+    pgrep -u 0 -f "^${helper//./[.]}([[:space:]]|$)" >/dev/null || status=$?
+    [[ $status -le 1 ]] || fail 'Cannot verify service shutdown. Keep the lid open and retry removal.'
+    return "$status"
+}
+
 stop_service() {
-    local info pid
+    local info pid='' status=0 attempts=0
     # A failed restoration must never restart a service that is still opted in.
     absent "$state/control/automatic" || rmdir "$state/control/automatic"
-    if info=$(launchctl print "system/$label" 2>/dev/null); then
+    info=$(launchctl print "system/$label" 2>&1) || status=$?
+    if [[ $status == 0 ]]; then
         pid=$(awk '$1 == "pid" && $2 == "=" {print $3; exit}' <<< "$info")
-        launchctl bootout "system/$label"
-        # Do not run a second writer while the old process is still restoring sleep.
-        if [[ $pid =~ ^[1-9][0-9]*$ ]]; then
-            for _ in {1..120}; do
-                kill -0 "$pid" 2>/dev/null || break
-                sleep 0.25
-            done
-            if kill -0 "$pid" 2>/dev/null; then fail 'Service still stopping. Keep the lid open and retry removal.'; fi
-        fi
+        launchctl bootout "system/$label" || fail 'Could not stop the service. Keep the lid open and retry removal.'
+    elif [[ $status != 113 || $info != *"Could not find service \"$label\""* ]]; then
+        fail 'Cannot check the power service. Keep the lid open and retry removal.'
     fi
+    # Do not run a second writer while the old process is still restoring sleep.
+    while service_running "$pid"; do
+        (( ++attempts <= 120 )) || fail 'Service still stopping. Keep the lid open and retry removal.'
+        sleep 0.25
+    done
     if ! absent "$state/owned"; then
         if ! "$helper" --release; then
             if [[ -f $job && -x $helper ]]; then

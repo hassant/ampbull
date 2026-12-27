@@ -1,9 +1,9 @@
 #!/bin/bash
 set -euo pipefail
-export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C
 fail() { echo "AmpBull: $*" >&2; exit 1; }
 
-require_running() {
+wait_until_running() {
     local info
     for _ in {1..12}; do
         if info=$(launchctl print "$1" 2>/dev/null) &&
@@ -12,7 +12,34 @@ require_running() {
         fi
         sleep 0.25
     done
-    fail "$1 did not start. Automatic mode has not been requested."
+    return 1
+}
+
+menu_loaded() {
+    local info status=0
+    info=$(launchctl print "gui/$EUID/$label" 2>&1) || status=$?
+    if [[ $status == 0 ]]; then return 0; fi
+    if [[ $status == 113 && $info == *"Could not find service \"$label\""* ]]; then return 1; fi
+    fail 'Cannot check the menu service. Keep the lid open.'
+}
+
+check_menu_absent() {
+    [[ ! -e $agent && ! -L $agent ]] || fail 'The menu is already installed.'
+    if menu_loaded; then fail 'The menu is already running.'; fi
+}
+
+install_menu() {
+    local target=gui/$EUID/$label reason='The menu did not start. Automatic mode has not been requested.'
+    wait_until_running system/com.hassant.ampbull.powerd || fail 'The power service did not start. Automatic mode has not been requested.'
+    mkdir -p "$HOME/Library/LaunchAgents"
+    check_menu_absent
+    install -m 644 "Resources/$label.plist" "$agent"
+    if launchctl bootstrap "gui/$EUID" "$agent"; then
+        if wait_until_running "$target"; then return 0; fi
+        launchctl bootout "$target" || reason='Could not unload the new menu job. Keep the lid open.'
+    fi
+    rm -f "$agent"
+    fail "$reason"
 }
 
 [[ ${BASH_SOURCE[0]} == "$0" ]] || return 0
@@ -24,16 +51,10 @@ cli=/usr/local/bin/ampbull
 
 case ${1:-} in
 preflight)
-    [[ ! -e $agent && ! -L $agent ]] || fail 'The menu is already installed.'
-    if launchctl print "gui/$EUID/$label" >/dev/null 2>&1; then fail 'The menu is already running.'; fi
+    check_menu_absent
     ;;
 install)
-    [[ ! -e $agent && ! -L $agent ]] || fail 'Refusing to overwrite an existing login item.'
-    require_running system/com.hassant.ampbull.powerd
-    mkdir -p "$HOME/Library/LaunchAgents"
-    install -m 644 "Resources/$label.plist" "$agent"
-    launchctl bootstrap "gui/$EUID" "$agent"
-    require_running "gui/$EUID/$label"
+    install_menu
     if ! "$cli" auto; then
         "$cli" off || fail 'Could not verify normal sleep. Keep the lid open.'
         fail 'Activation failed; normal sleep restored.'
@@ -42,7 +63,7 @@ install)
 uninstall)
     [[ ! -L $agent ]] || fail 'Unexpected login item link.'
     [[ ! -e $agent || $(plutil -extract Label raw -o - "$agent") == "$label" ]] || fail 'Wrong login item.'
-    if launchctl print "gui/$EUID/$label" >/dev/null 2>&1; then launchctl bootout "gui/$EUID/$label"; fi
+    if menu_loaded; then launchctl bootout "gui/$EUID/$label"; fi
     if [[ -x $cli && $(readlink "$cli") == '/Applications/AmpBull.app/Contents/MacOS/AmpBull' ]]; then
         "$cli" off || echo 'The service must verify sleep restoration before removal.' >&2
     fi

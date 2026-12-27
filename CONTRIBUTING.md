@@ -26,4 +26,5 @@ AmpBull uses squash merges. A short, clear pull request title makes the history 
 1. Add a section at the top of [the release notes](CHANGELOG.md) using `## 1.2.3 (unreleased)` with the new version number. Use short bullets to explain what changes for users, why it matters and any update or recovery steps. Keep notes for previous versions.
 2. Match `CFBundleShortVersionString` in `Resources/Info.plist` to that version and increment `CFBundleVersion`. `make check` requires notes for the version in the built app.
 3. Before tagging, remove the unreleased marker, run `make check` and complete [physical qualification](docs/technical.md#physical-qualification) on the maintainer’s Mac with that exact candidate. A merge or passing CI alone does not publish a release.
-4. After approval, tag the tested commit. Use the same notes for the GitHub release, with a source ZIP link and links to the installation and removal guides at that tag.
+4. After approval, tag the tested commit and push the tag. The Release workflow builds the download and creates a draft release with those notes, **AmpBull-macOS.zip** and **SHA256SUMS**.
+5. Before publishing the draft, download its ZIP with `gh release download`, install it on the maintainer’s Mac with `./install.sh` and repeat the quick check. Then publish the draft.

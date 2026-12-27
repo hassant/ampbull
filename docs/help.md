@@ -38,9 +38,10 @@ Quitting from the installing account switches off Automatic. Reopen AmpBull from
 ## Installation didn’t finish
 
 - **“No rule to make target”** usually means Terminal is in the wrong folder. Repeat [step 3](install.md#3-open-the-folder-in-terminal) with the folder containing `Makefile`.
+- **“These files were downloaded with a web browser”** means `./install.sh` stopped before changing anything. Delete that copy and [download AmpBull from Terminal](install.md#download-and-install).
 - **“The system service was installed”** means setup stopped after adding the background service. Keep the lid open and use the same Terminal folder.
   - If the menu **was already installed or running**, or AmpBull **couldn’t check the menu service**, don’t remove the existing menu. Follow [system-only recovery](technical.md#system-only-recovery).
-  - If the new menu failed to start or activate, run `make uninstall`. Wait for removal to finish without errors before running `make install` again.
+  - If the new menu failed to start or activate, run `./uninstall.sh` (or `make uninstall` if you built from source). Wait for removal to finish without errors before installing again.
 - **“Already installed”** before the service was added means AmpBull found an existing copy. Use the original folder to remove that copy only if it’s yours.
 - **An administrator or background-service error:** keep the lid open. Don’t disable any macOS security protections. If you’re using a managed Mac, ask your IT team.
 
@@ -49,13 +50,21 @@ Quitting from the installing account switches off Automatic. Reopen AmpBull from
 Don’t just drag the app to the Bin. That would leave its background service behind.
 
 1. Open the lid. Choose **Allow Normal Sleep** if the menu is available.
-2. Open Terminal. Follow [step 3 of the installation guide](install.md#3-open-the-folder-in-terminal) using the folder you kept when you installed AmpBull.
-3. Paste the command below, press **Return** and enter your Mac password when asked.
+2. Open Terminal. Follow [step 3 of the installation guide](install.md#3-open-the-folder-in-terminal) using the folder you kept when you installed AmpBull. If you used the download and left it in **Downloads**, type `cd ~/Downloads/AmpBull` and press **Return** instead.
+3. Paste the command for how you installed, press **Return** and enter your Mac password when asked.
+
+If you used the download:
+
+```sh
+./uninstall.sh
+```
+
+If you built from source:
 
 ```sh
 make uninstall
 ```
 
-This removes the menu, login item, app and background service. It also checks that AmpBull has given up its sleep setting. If Terminal tells you to retry removal, keep the lid open and leave the files in place. Wait 30 seconds, then run `make uninstall` again. If it still fails, ask an administrator to check the [recovery steps](technical.md#recovery-after-a-failed-removal).
+This removes the menu, login item, app and background service. It also checks that AmpBull has given up its sleep setting. If Terminal tells you to retry removal, keep the lid open and leave the files in place. Wait 30 seconds, then run the same command again. If it still fails, ask an administrator to check the [recovery steps](technical.md#recovery-after-a-failed-removal).
 
 To update, remove the old version first and [install the new one](install.md).

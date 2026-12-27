@@ -2,7 +2,7 @@
 
 Download the [latest published version](https://github.com/hassant/ampbull/releases/latest). From 1.0.2 each release includes a ready-to-run download, so you don’t need Apple’s developer tools. You can still build from source.
 
-## 1.0.2 (unreleased)
+## 1.0.2
 
 - **Install without building.** Each release now includes **AmpBull-macOS.zip**, built and tested by GitHub for Apple silicon and Intel Macs. Download it with the Terminal commands in the [installation guide](docs/install.md) and run `./install.sh`. It runs the same checks and setup steps as `make install`.
 - **Check your download.** Each release lists a SHA-256 checksum, and GitHub records where the download was built so you can verify it.

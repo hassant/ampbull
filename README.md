@@ -6,7 +6,7 @@
 
 When you unplug, AmpBull lets your Mac sleep normally again. If the lid is already closed, it checks that the Mac is on battery and asks it to sleep.
 
-**[Install AmpBull](docs/install.md)** · [Get the latest source release](https://github.com/hassant/ampbull/releases/latest) · [Get help or uninstall](docs/help.md) · [How it works](docs/technical.md)
+**[Install AmpBull](docs/install.md)** · [Latest release](https://github.com/hassant/ampbull/releases/latest) · [Get help or uninstall](docs/help.md) · [How it works](docs/technical.md)
 
 **Free for personal use and use within your organisation.** You can view the source and fork it on GitHub. Selling or otherwise redistributing copies requires [prior written permission](LICENSE).
 
@@ -39,9 +39,17 @@ When you unplug, AmpBull lets your Mac sleep normally again. If the lid is alrea
 
 ## Before you install
 
-You’ll need a MacBook running macOS 13 or newer, administrator access and Apple’s free developer tools. This version builds on your Mac. There’s no one-click installer yet.
+You’ll need a MacBook running macOS 13 or newer, with Apple silicon or Intel, and administrator access. You don’t need Apple’s developer tools. Each release includes a ready-made download that you install with a few lines in Terminal:
 
-The [step-by-step guide](docs/install.md) explains what to click, what to type and when to expect a password prompt. Already installed? Check the [release notes](CHANGELOG.md) and [update instructions](docs/help.md#remove-ampbull).
+```sh
+cd ~/Downloads
+curl -fLO https://github.com/hassant/ampbull/releases/latest/download/AmpBull-macOS.zip
+curl -fLO https://github.com/hassant/ampbull/releases/latest/download/SHA256SUMS
+shasum -a 256 -c SHA256SUMS
+ditto -x -k AmpBull-macOS.zip . && cd AmpBull && ./install.sh
+```
+
+AmpBull isn’t signed with an Apple Developer ID yet, so there’s no double-click installer. The [step-by-step guide](docs/install.md) explains each line, why it uses Terminal instead of a browser download, when to expect a password prompt and how to build from source instead. Already installed? Check the [release notes](CHANGELOG.md) and [update instructions](docs/help.md#remove-ampbull).
 
 ## Feedback and permissions
 

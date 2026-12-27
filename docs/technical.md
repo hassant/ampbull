@@ -17,7 +17,13 @@ make check     # Build, test and check deployment without installing
 
 `make check` exercises power transitions, thermal safeguards, notifications, the CLI and native menu. It validates the property lists, binary targets, signatures, icon set and release notes for the bundle version. It stages the signed files in a temporary directory and checks failed startup, rollback and removal with job-control fixtures. The checks do not install services or change power settings. ShellCheck runs when available.
 
-GitHub runs `make check` on a standard macOS runner for pull requests targeting `main` and pushes to `main`. Passing CI does not qualify physical hardware. Official releases currently provide source archives, not a signed and notarised installer. Local signatures are for the Mac that built the software.
+```sh
+make package   # make check, then a universal build staged as dist/AmpBull-macOS.zip
+```
+
+`make package` runs `make check` for the current Mac, then rebuilds both executables for `arm64` and `x86_64` with `ARCHS='arm64 x86_64'`. It verifies both slices, the deployment target and the ad-hoc signatures, then stages the same `.build` layout that `make install` uses with `install.sh` and `uninstall.sh` in front. Those scripts run the same `Scripts/menu.sh` and `Scripts/system.sh` steps as `make install` and `make uninstall`. `install.sh` refuses files carrying `com.apple.quarantine` before asking for a password.
+
+GitHub runs `make package` on a standard macOS runner for pull requests targeting `main` and pushes to `main`. Passing CI does not qualify physical hardware. Pushing a `v*` tag runs the Release workflow. It checks that the tag matches the bundle version and that the release notes are no longer marked unreleased, records [build provenance](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations/using-artifact-attestations-to-establish-provenance-for-builds) for the ZIP and creates a **draft** release with the ZIP and `SHA256SUMS`. Releases are ad-hoc signed, not Developer ID signed or notarised. Local builds are signed for the Mac that built them.
 
 ## Command line
 

@@ -1,5 +1,8 @@
 MIN_OS := $(shell plutil -extract LSMinimumSystemVersion raw -o - Resources/Info.plist)
-SWIFTC = xcrun swiftc -target $(shell uname -m)-apple-macosx$(MIN_OS) -swift-version 5 -warnings-as-errors -parse-as-library
+SWIFTFLAGS = -swift-version 5 -warnings-as-errors -parse-as-library
+SWIFTC = xcrun swiftc -target $(shell uname -m)-apple-macosx$(MIN_OS) $(SWIFTFLAGS)
+# The shipped executables. Use ARCHS='arm64 x86_64' for a universal release build.
+ARCHS ?= $(shell uname -m)
 POWER = Sources/Shared.swift $(wildcard Sources/Power/*.swift)
 MENU = Sources/Shared.swift $(wildcard Sources/Menu/*.swift)
 APP = .build/AmpBull.app
@@ -7,7 +10,13 @@ CLIENT = $(APP)/Contents/MacOS/AmpBull
 ICON = $(APP)/Contents/Resources/AmpBull.icns
 DAEMON = .build/ampbulld
 
-.PHONY: build test check install uninstall
+# Compile $(1) once per architecture in ARCHS and merge the results into $(2).
+define compile
+for arch in $(ARCHS); do xcrun swiftc -target $$arch-apple-macosx$(MIN_OS) $(SWIFTFLAGS) -O $(1) -o $(2).$$arch || exit 1; done
+$(if $(word 2,$(ARCHS)),lipo -create $(foreach a,$(ARCHS),$(2).$(a)) -output $(2) && rm -f $(foreach a,$(ARCHS),$(2).$(a)),mv -f $(2).$(strip $(ARCHS)) $(2))
+endef
+
+.PHONY: build test check package install uninstall
 build: $(CLIENT) $(DAEMON)
 
 $(ICON): Sources/Menu/BullIcon.swift Scripts/MakeIcon.swift Makefile
@@ -19,12 +28,12 @@ $(ICON): Sources/Menu/BullIcon.swift Scripts/MakeIcon.swift Makefile
 $(CLIENT): $(MENU) Sources/Client.swift Resources/Info.plist $(ICON) Makefile
 	mkdir -p $(APP)/Contents/MacOS
 	cp Resources/Info.plist $(APP)/Contents/Info.plist
-	$(SWIFTC) -O $(MENU) Sources/Client.swift -o $@
+	$(call compile,$(MENU) Sources/Client.swift,$@)
 	codesign --force --sign - --timestamp=none $(APP)
 
 $(DAEMON): $(POWER) Resources/Info.plist Makefile
 	mkdir -p .build
-	$(SWIFTC) -O $(POWER) -o $@
+	$(call compile,$(POWER),$@)
 	codesign --force --sign - --timestamp=none --identifier com.hassant.ampbull.powerd $@
 
 test:
@@ -41,6 +50,10 @@ check: build test
 	@for f in Scripts/*.sh Tests/*.sh; do /bin/bash -n "$$f" || exit 1; done
 	@if command -v shellcheck >/dev/null; then shellcheck Scripts/*.sh Tests/*.sh; fi
 	/bin/bash Tests/DeploymentTests.sh
+
+# Build, test and stage the prebuilt download in dist/. Used by the release workflow.
+package:
+	/bin/bash Scripts/package.sh
 
 install: check
 	/bin/bash Scripts/menu.sh preflight

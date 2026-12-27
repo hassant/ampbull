@@ -1,6 +1,14 @@
 # AmpBull release notes
 
-Download the [latest published version](https://github.com/hassant/ampbull/releases/latest). AmpBull is distributed as source code that you build on your Mac.
+Download the [latest published version](https://github.com/hassant/ampbull/releases/latest). From 1.0.2 each release includes a ready-to-run download, so you don’t need Apple’s developer tools. You can still build from source.
+
+## 1.0.2
+
+- **Install without building.** Each release now includes **AmpBull-macOS.zip**, built and tested by GitHub for Apple silicon and Intel Macs. Download it with the Terminal commands in the [installation guide](docs/install.md) and run `./install.sh`. It runs the same checks and setup steps as `make install`.
+- **Check your download.** Each release lists a SHA-256 checksum, and GitHub records where the download was built so you can verify it.
+- **Not yet signed by Apple.** AmpBull doesn’t have an Apple Developer ID signature yet. That’s why the guide uses Terminal instead of a browser download. If you downloaded it with a browser, the installer stops before changing anything.
+
+**Updating from 1.0.1 or earlier:** Plug in your Mac and keep the lid open. [Remove the old version](docs/help.md#remove-ampbull) from its original folder, then follow the [installation guide](docs/install.md).
 
 ## 1.0.1
 

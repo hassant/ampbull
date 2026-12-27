@@ -85,6 +85,8 @@ Once shutdown is confirmed, the uninstaller verifies restoration of a claimed ov
 
 ## Physical qualification
 
-In an attended trial on one Apple silicon MacBook, the Mac stayed reachable from a second device while locked, plugged in and closed without an external display. After unplugging, macOS recorded battery sleep, a short background wake and further sleep before the lid opened. Automatic resumed on AC. This trial did not test other hardware, heat events or restart behaviour.
+In an attended trial of **AmpBull 1.0.1 (build 3)** on one Apple silicon MacBook, the locked Mac stayed reachable with the lid closed on AC and no external display. macOS recorded sleep 5.1 seconds after switching to battery, an eight-second background wake, then further sleep until the lid opened.
 
-Save your work first. With supervision and a second device, confirm the locked Mac stays reachable on AC with the lid closed. Then confirm the lid is registered closed **before** disconnecting every power source. Wait at least 30 seconds before reopening on battery. Check `pmset -g log` for an actual sleep between those events, and confirm both saved and live overrides are off. A disconnected remote client alone is inconclusive. Test thermal policy with simulations, not by heating a real Mac.
+After reopening on battery, both the saved and live overrides were off and AmpBull had no claim. Reconnecting power restored Automatic operation without restarting the menu or service. The timing is one observation, not a guarantee. This trial did not cover other hardware, heat events or restart behaviour.
+
+Save your work first. With supervision and a second device, confirm the locked Mac stays reachable on AC with the lid closed. Then confirm the lid is registered closed **before** disconnecting every power source. Wait at least 30 seconds before reopening on battery. Check `pmset -g log` for an actual sleep between those events, and confirm both saved and live overrides are off. A disconnected remote client alone is inconclusive. Reconnect power and verify that Automatic resumes at a normal temperature. Never deliberately overheat the Mac.

@@ -18,17 +18,22 @@ make check     # Build, test and check deployment without installing
 `make check` exercises power transitions, thermal safeguards, notifications, the CLI and native menu. It validates the property lists, binary targets, signatures, icon set and release notes for the bundle version. It stages the signed files in a temporary directory and checks failed startup, rollback and removal with job-control fixtures. The checks do not install services or change power settings. ShellCheck runs when available.
 
 ```sh
-make package   # make check, then a universal build staged as dist/AmpBull-macOS.zip
+make package   # Check the native build and create a universal disk image and ZIP in dist/
 ```
 
-`make package` runs `make check` for the current Mac, then rebuilds both executables for `arm64` and `x86_64` with `ARCHS='arm64 x86_64'`. It verifies both slices, the deployment target and the ad-hoc signatures, then stages the same `.build` layout that `make install` uses with `install.sh` and `uninstall.sh` in front. Those scripts run the same `Scripts/menu.sh` and `Scripts/system.sh` steps as `make install` and `make uninstall`. `install.sh` refuses files carrying `com.apple.quarantine` before asking for a password.
+`make package` runs `make check` on the host, then rebuilds both executables for `arm64` and `x86_64`. It checks each slice’s deployment target, both ad hoc signatures and the app’s version. Switching `ARCHS` rebuilds the executables. The checks run on the host architecture only.
 
-GitHub runs `make package` on a standard macOS runner for pull requests targeting `main` and pushes to `main`. Passing CI does not qualify physical hardware. Pushing a `v*` tag runs the Release workflow. It checks that the tag matches the bundle version and that the release notes are no longer marked unreleased, records [build provenance](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations/using-artifact-attestations-to-establish-provenance-for-builds) for the ZIP and creates a **draft** release with the ZIP and `SHA256SUMS`. Releases are ad-hoc signed, not Developer ID signed or notarised. Local builds are signed for the Mac that built them.
+`dist/AmpBull-macOS.dmg` contains **Install AmpBull.pkg** and **Remove AmpBull.pkg**. Both use macOS Installer’s administrator authorisation. These script-only packages target the current startup disk. They call `Scripts/system.sh` as root. A temporary, root-owned folder holds only the menu script and its login item. `launchctl asuser` selects the console session and `sudo -H -u` switches to that user and home directory. Only that user runs `Scripts/menu.sh` and selects the mode. If the menu fails to start, setup removes the new system service only after confirming that the menu job and login item are absent.
+
+`dist/AmpBull-macOS.zip` includes the same binaries and scripts, plus `install.sh`, `uninstall.sh` and the guides. The wrappers stop on an incomplete download, a failed attribute scan or quarantine before requesting privileges. Setup also checks both code signatures. Removal checks for a conflicting CLI before stopping the menu. The package checks mount the final disk image read-only, expand both packages, unpack the ZIP and compare the binaries and scripts. They do not run Installer, a login item or the system service.
+
+GitHub runs `make package` on macOS for pull requests targeting `main` and pushes to `main`. Manual Release runs upload test artifacts only. A `v*` tag push must match the bundle version and finalised notes. The workflow records [build provenance](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations/using-artifact-attestations-to-establish-provenance-for-builds) for both downloads and creates a **draft** with the DMG, ZIP and `SHA256SUMS`. There is no Developer ID signing or notarisation. The disk image and Installer packages are unsigned. CI cannot establish Gatekeeper acceptance or qualify hardware.
 
 ## Command line
 
 ```sh
 ampbull status   # Mode, power source, lid, thermal state, live override and ownership
+ampbull --version # App version and build from the bundle
 ampbull off      # Release AmpBull's override
 ampbull auto     # Select Automatic, subject to the power and heat checks
 ```
@@ -39,7 +44,7 @@ If `/usr/local/bin` is not in your `PATH`, use `/usr/local/bin/ampbull`. An off 
 
 Automatic requires IOKit to report AC power, a readable lid and sleep switch, and a nominal or fair thermal state. An adapter can supply power without charging the battery. Battery, UPS and unknown sources do not qualify. Serious, critical and unknown thermal levels block the override. The thermal guard never requests sleep on AC.
 
-- The menu and CLI run as the console user. They request Automatic by creating an empty directory in a dedicated control directory. They never run privileged commands. The menu uses notifications and short retries during changes. It has no repeating refresh timer in a settled state with healthy observers. A missing observer triggers a 60-second fallback.
+- The menu and CLI run as the console user. They request Automatic by creating an empty directory in a dedicated control directory. They never run privileged commands. The menu uses notifications and short retries during changes. It has no repeating refresh timer in a settled state with healthy observers. A missing observer triggers a 60-second fallback. **Show Power Details** draws from the latest sample. The menu reuses its header while the visible status stays the same.
 - A root service listens for changes to power source, thermal state and mode. When the menu receives a wake notification, it asks the service to check again. The hint carries no settings. The service reads the actual state itself.
 - The service schedules fallback checks for missed events: about 5 seconds while holding the override, 60 seconds on battery and 5 minutes when off. Recovery or unavailable power or mode observers use a one-second interval. Stable operation needs no repeated `pmset` commands.
 - The sleep switch is **system-wide**, not scoped to the charger. The service checks the saved and live switch before taking a root-owned claim. It runs `/usr/bin/pmset -a disablesleep 1` or `0` on transitions and verifies both readings, allowing for delayed live updates. It will not take over an existing override.
@@ -62,7 +67,7 @@ On AC in Automatic with normal readings, expect an AmpBull claim, a live overrid
 
 ## System-only recovery
 
-Use this only if installation reported **The system service was installed** and the menu was already present or could not be checked. Keep the lid open. In the same account and source folder, remove the newly added system files without touching the existing menu job or login item:
+Use this only if installation reported **The system service was installed** and the menu was already present or could not be checked. Keep the lid open. Use the installing account and the matching source or ZIP folder. For a Finder installation, get the matching source from the official release. Verify the source before running any command as an administrator. Remove the newly added system files without touching the existing menu job or login item:
 
 ```sh
 sudo /bin/bash Scripts/system.sh uninstall "$(id -u)"
@@ -90,6 +95,8 @@ Once shutdown is confirmed, the uninstaller verifies restoration of a claimed ov
 | Control and ownership directories | `/private/var/db/com.hassant.ampbull` |
 
 ## Physical qualification
+
+Before releasing, use the browser-downloaded candidate on the maintainer’s Mac with permission. Check the macOS security prompts, removal of the prior version, installation, **About AmpBull**, login item ownership, mode changes and removal after reopening the disk image. Keep the lid open through setup and removal. A blocked package or service is a failed qualification. Leave the Mac’s security controls enabled.
 
 In an attended trial of **AmpBull 1.0.1 (build 3)** on one Apple silicon MacBook, the locked Mac stayed reachable with the lid closed on AC and no external display. macOS recorded sleep 5.1 seconds after switching to battery, an eight-second background wake, then further sleep until the lid opened.
 

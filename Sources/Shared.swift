@@ -28,6 +28,16 @@ struct Machine: Equatable {
 
     var heatBlocked: Bool { thermal != .nominal && thermal != .fair }
 
+    var thermalDescription: String {
+        switch thermal {
+        case .nominal: return "Nominal"
+        case .fair: return "Fair"
+        case .serious: return "Serious"
+        case .critical: return "Critical"
+        @unknown default: return "Unknown"
+        }
+    }
+
     static func observeThermal(on queue: OperationQueue?, _ changed: @escaping () -> Void) -> NSObjectProtocol {
         // Foundation requires a first read before it will send thermal notifications.
         _ = ProcessInfo.processInfo.thermalState

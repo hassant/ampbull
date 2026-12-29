@@ -14,8 +14,11 @@ permissions:
 jobs:
   package:
     name: Build and package for macOS
+    if: github.event_name == 'workflow_dispatch' || (github.ref_type == 'tag' && !github.event.deleted)
     runs-on: macos-26
     timeout-minutes: 25
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
     permissions:
       contents: write # create the draft release
       id-token: write # sign the build provenance
@@ -26,27 +29,28 @@ jobs:
         with:
           persist-credentials: false
       - name: Build, test and package without installing
-        env:
-          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: make package
       - name: Record where the download was built
+        if: env.RELEASE_TAG != ''
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: dist/AmpBull-macOS.zip
+          subject-path: |
+            dist/AmpBull-macOS.dmg
+            dist/AmpBull-macOS.zip
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: AmpBull-macOS
           path: |
+            dist/AmpBull-macOS.dmg
             dist/AmpBull-macOS.zip
             dist/SHA256SUMS
             dist/release-notes.md
           retention-days: 14
       - name: Create a draft release
-        if: github.ref_type == 'tag'
+        if: env.RELEASE_TAG != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" dist/AmpBull-macOS.zip dist/SHA256SUMS \
+          gh release create "$RELEASE_TAG" dist/AmpBull-macOS.dmg dist/AmpBull-macOS.zip dist/SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
-            --title "AmpBull ${TAG#v}" --notes-file dist/release-notes.md
+            --title "AmpBull ${RELEASE_TAG#v}" --notes-file dist/release-notes.md

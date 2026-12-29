@@ -9,6 +9,12 @@ check_app() { codesign --verify --strict -R='identifier "com.hassant.ampbull"' "
 check_helper() { codesign --verify --strict -R='identifier "com.hassant.ampbull.powerd"' "$1"; }
 absent() { [[ ! -e $1 && ! -L $1 ]]; }
 
+check_service_job() {
+    local plist=$1 expected_label=$2 expected_helper=$3
+    [[ $(plutil -extract Label raw -o - "$plist") == "$expected_label" ]] || fail 'Unexpected service label.'
+    [[ $(plutil -extract ProgramArguments.0 raw -o - "$plist") == "$expected_helper" ]] || fail 'Unexpected service executable.'
+}
+
 no_process() {
     local status=0
     pgrep "$@" >/dev/null || status=$?
@@ -114,8 +120,7 @@ case $1 in
 install)
     check_app .build/AmpBull.app
     check_helper .build/ampbulld
-    [[ $(plutil -extract Label raw -o - "Resources/$label.plist") == "$label" ]]
-    [[ $(plutil -extract ProgramArguments.0 raw -o - "Resources/$label.plist") == "$helper" ]]
+    check_service_job "Resources/$label.plist" "$label" "$helper"
     for path in "$job" "$helper" "$state" "$app" "$cli"; do
         absent "$path" || fail "$path already exists. Uninstall the existing copy first."
     done

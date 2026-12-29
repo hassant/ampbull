@@ -20,6 +20,12 @@ enum ClientTests {
         precondition(!report(.battery, nil, false, automatic: false).confirms(false))
         precondition(!report(.ac, true, false, automatic: false).confirms(false))
         precondition(report(.unknown, nil, false, lid: nil).text.contains("Sleep override: unknown"))
+        for (heat, label) in [(ProcessInfo.ThermalState.nominal, "Nominal"), (.fair, "Fair"),
+                              (.serious, "Serious"), (.critical, "Critical")] {
+            let sample = report(.ac, false, false, thermal: heat)
+            precondition(sample.machine.thermalDescription == label)
+            precondition(sample.text.contains("Thermal state: \(label.lowercased())"))
+        }
         for heat in [ProcessInfo.ThermalState.serious, .critical] {
             let paused = report(.ac, false, false, thermal: heat)
             precondition(paused.confirms(true) && paused.text.contains("Automatic paused"))

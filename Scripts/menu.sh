@@ -42,6 +42,23 @@ install_menu() {
     fail "$reason"
 }
 
+uninstall_menu() {
+    local client=/Applications/AmpBull.app/Contents/MacOS/AmpBull
+    [[ ! -L $agent ]] || fail 'Unexpected login item link.'
+    [[ ! -e $agent || $(plutil -extract Label raw -o - "$agent") == "$label" ]] || fail 'Wrong login item.'
+    # A conflicting CLI would stop system removal. Keep the menu available to turn Automatic off.
+    if [[ -e $cli || -L $cli ]]; then
+        [[ -L $cli && $(readlink "$cli") == "$client" ]] || fail 'The CLI link belongs to another app.'
+    else
+        client=''
+    fi
+    if menu_loaded; then launchctl bootout "gui/$EUID/$label"; fi
+    if [[ -n $client && -x $client ]]; then
+        "$client" off || echo 'The service must verify sleep restoration before removal.' >&2
+    fi
+    rm -f "$agent"
+}
+
 [[ ${BASH_SOURCE[0]} == "$0" ]] || return 0
 cd "$(dirname "$0")/.."
 label=com.hassant.ampbull.menu
@@ -61,13 +78,7 @@ install)
     fi
     ;;
 uninstall)
-    [[ ! -L $agent ]] || fail 'Unexpected login item link.'
-    [[ ! -e $agent || $(plutil -extract Label raw -o - "$agent") == "$label" ]] || fail 'Wrong login item.'
-    if menu_loaded; then launchctl bootout "gui/$EUID/$label"; fi
-    if [[ -x $cli && $(readlink "$cli") == '/Applications/AmpBull.app/Contents/MacOS/AmpBull' ]]; then
-        "$cli" off || echo 'The service must verify sleep restoration before removal.' >&2
-    fi
-    rm -f "$agent"
+    uninstall_menu
     ;;
 *) fail 'Expected preflight, install or uninstall.' ;;
 esac

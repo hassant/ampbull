@@ -1,10 +1,20 @@
 # AmpBull release notes
 
-Download the [latest published version](https://github.com/hassant/ampbull/releases/latest). From 1.0.2 each release includes a ready-to-run download, so you don’t need Apple’s developer tools. You can still build from source.
+Download the [latest published version](https://github.com/hassant/ampbull/releases/latest). See the [installation guide](docs/install.md) for the Finder, ZIP and source options.
+
+## 1.1.0
+
+- **Install from Finder.** Open the disk image and double-click **Install AmpBull**. The same image includes **Remove AmpBull**. Both use macOS Installer and need administrator approval.
+- **Check your version.** Click the bull and choose **About AmpBull** to see the version and build. You can also run `ampbull --version`.
+- **See more detail.** Turn on **Show Power Details** to see the lid and thermal state. Choose **AmpBull Help** for setup and recovery instructions.
+- **Safer ZIP instructions.** The download now goes into a fresh folder. A failed download or checksum stops the installation.
+- **Safer removal.** If another app owns the `ampbull` command, removal stops before closing the menu. You can still turn Automatic off.
+
+**Updating:** Plug in and keep the lid open. Remove your existing copy before installing this version. Setup selects **Automatic (AC Only)**.
 
 ## 1.0.2
 
-- **Install without building.** Each release now includes **AmpBull-macOS.zip**, built and tested by GitHub for Apple silicon and Intel Macs. Download it with the Terminal commands in the [installation guide](docs/install.md) and run `./install.sh`. It runs the same checks and setup steps as `make install`.
+- **Install without building.** This release includes **AmpBull-macOS.zip**, built for Apple silicon and Intel Macs. Follow the [ZIP instructions](docs/install.md#install-from-the-zip) to run the same setup steps as `make install`.
 - **Check your download.** Each release lists a SHA-256 checksum, and GitHub records where the download was built so you can verify it.
 - **Not yet signed by Apple.** AmpBull doesn’t have an Apple Developer ID signature yet. That’s why the guide uses Terminal instead of a browser download. If you downloaded it with a browser, the installer stops before changing anything.
 
@@ -25,4 +35,4 @@ Download the [latest published version](https://github.com/hassant/ampbull/relea
 - **Battery and heat protection.** AmpBull releases its hold on battery power or when macOS reports serious or critical heat. It never forces sleep on external power.
 - **Two ways to control sleep.** Use the bull in the menu bar or the `ampbull` command. Lock your screen yourself with Control + Command + Q before closing the lid.
 
-[Download 1.0.0 and read the installation instructions](https://github.com/hassant/ampbull/releases/tag/v1.0.0)
+[View the original source](https://github.com/hassant/ampbull/tree/c739a11bd449406a9da033f2fb8397ccad07e4e58a2a00540d6b20d1d4ee810e)

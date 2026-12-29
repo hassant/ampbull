@@ -21,20 +21,12 @@ struct PowerReport {
     var text: String {
         let lid = machine.lidClosed.map { $0 ? "closed" : "open" } ?? "unknown"
         let live = machine.sleepDisabled.map { $0 ? "on" : "off" } ?? "unknown"
-        let thermal: String
-        switch machine.thermal {
-        case .nominal: thermal = "nominal"
-        case .fair: thermal = "fair"
-        case .serious: thermal = "serious"
-        case .critical: thermal = "critical"
-        @unknown default: thermal = "unknown"
-        }
         let pause = automatic && machine.heatBlocked ? " (Automatic paused)" : ""
         return """
         Mode: \(automatic ? "Automatic (AC only)" : "Off")
         Power: \(machine.source.rawValue)
         Lid: \(lid)
-        Thermal state: \(thermal)\(pause)
+        Thermal state: \(machine.thermalDescription.lowercased())\(pause)
         Sleep override: \(live)
         AmpBull claim: \(ownsSleep ? "yes" : "no")
         """
@@ -55,11 +47,21 @@ enum Client {
             runMenu()
             return
         }
-        let usage = "Usage: ampbull [status|auto|off]"
+        let usage = "Usage: ampbull [status|auto|off|--version]"
         guard args.count <= 1 else { fail(usage, code: 64) }
         let command = args.first ?? "status"
         switch command {
         case "--help", "-h": print(usage)
+        case "--version":
+            // Through the CLI symlink, Bundle.main can describe the bin directory instead of AmpBull.app.
+            let app = Bundle.main.executableURL?.resolvingSymlinksInPath()
+                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            guard let app, let info = Bundle(url: app)?.infoDictionary,
+                  let version = info["CFBundleShortVersionString"] as? String,
+                  let build = info["CFBundleVersion"] as? String else {
+                fail("AmpBull version unavailable. Run the executable inside AmpBull.app.")
+            }
+            print("AmpBull \(version) (\(build))")
         case "status":
             if Mode.owner == nil { print("Power service not configured") }
             print(PowerReport.read().text)

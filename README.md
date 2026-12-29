@@ -6,7 +6,13 @@
 
 When you unplug, AmpBull lets your Mac sleep normally again. If the lid is already closed, it checks that the Mac is on battery and asks it to sleep.
 
-**[Install AmpBull](docs/install.md)** · [Latest release](https://github.com/hassant/ampbull/releases/latest) · [Get help or uninstall](docs/help.md) · [How it works](docs/technical.md)
+**[Download for Mac](https://github.com/hassant/ampbull/releases/latest/download/AmpBull-macOS.dmg)** · [Installation guide](docs/install.md) · [Release notes and checksums](https://github.com/hassant/ampbull/releases/latest) · [Help and removal](docs/help.md)
+
+MacBook with Apple silicon or Intel · macOS 13 or newer · Administrator approval required
+
+Open **AmpBull-macOS.dmg** in Finder and double-click **Install AmpBull**. If you already use AmpBull, [remove the old version](docs/help.md#remove-ampbull) first.
+
+[If Gatekeeper blocks AmpBull](docs/install.md#if-gatekeeper-blocks-ampbull) · [Check the download](docs/install.md#verify-your-download) · [How it works](docs/technical.md)
 
 **Free for personal use and use within your organisation.** You can view the source and fork it on GitHub. Selling or otherwise redistributing copies requires [prior written permission](LICENSE).
 
@@ -27,6 +33,8 @@ When you unplug, AmpBull lets your Mac sleep normally again. If the lid is alrea
 | **Solid bull** | AmpBull is keeping your Mac awake. |
 | **Outline bull** | Click the bull to see what’s happening. Your Mac may be on battery, cooling down or waiting for a change. |
 
+Choose **Show Power Details** for the lid and thermal state, **About AmpBull** for the version and build, or **AmpBull Help** for troubleshooting.
+
 ## Common questions
 
 **What if the battery stops charging at 80%?** AmpBull checks whether the adapter is powering your Mac, not whether the battery is charging.
@@ -39,17 +47,9 @@ When you unplug, AmpBull lets your Mac sleep normally again. If the lid is alrea
 
 ## Before you install
 
-You’ll need a MacBook running macOS 13 or newer, with Apple silicon or Intel, and administrator access. You don’t need Apple’s developer tools. Each release includes a ready-made download that you install with a few lines in Terminal:
+Plug in, leave the lid open and quit other sleep managers. Setup adds a background service and starts the bull menu at login. It selects **Automatic (AC Only)**. [Remove any existing copy](docs/help.md#remove-ampbull) first.
 
-```sh
-cd ~/Downloads
-curl -fLO https://github.com/hassant/ampbull/releases/latest/download/AmpBull-macOS.zip
-curl -fLO https://github.com/hassant/ampbull/releases/latest/download/SHA256SUMS
-shasum -a 256 -c SHA256SUMS
-ditto -x -k AmpBull-macOS.zip . && cd AmpBull && ./install.sh
-```
-
-AmpBull isn’t signed with an Apple Developer ID yet, so there’s no double-click installer. The [step-by-step guide](docs/install.md) explains each line, why it uses Terminal instead of a browser download, when to expect a password prompt and how to build from source instead. Already installed? Check the [release notes](CHANGELOG.md) and [update instructions](docs/help.md#remove-ampbull).
+The [installation guide](docs/install.md) covers Finder, the prebuilt ZIP and building from source. Check the [release notes](CHANGELOG.md) before updating.
 
 ## Feedback and permissions
 

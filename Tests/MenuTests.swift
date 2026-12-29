@@ -5,9 +5,22 @@ enum MenuTests {
     @MainActor static func main() {
         // Building the menu reads and writes no live settings.
         _ = NSApplication.shared
-        let controller = MenuController()
-        let quit = controller.menu.items.last!
-        precondition(controller.menu.title == "AmpBull")
+        let suite = "AmpBull.MenuTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let controller = MenuController(defaults: defaults)
+        let menu = controller.menu
+        let header = menu.items[0]
+        let details = menu.items[5]
+        let quit = menu.items.last!
+        precondition(menu.title == "AmpBull" && menu.items.count == 10)
+        precondition([1, 4, 8].allSatisfy { menu.items[$0].isSeparatorItem })
+        precondition(menu.items[2...3].map(\.title) == ["Automatic (AC Only)", "Allow Normal Sleep"])
+        precondition(menu.items[5...7].map(\.title) == ["Show Power Details", "About AmpBull", "AmpBull Help"])
+        precondition(!menu.autoenablesItems && !header.isEnabled && details.state == .off)
+        for item in menu.items[5...7] {
+            precondition(item.isEnabled && item.target === controller && item.action.map { controller.responds(to: $0) } == true)
+        }
         // Quit must reach the controller, not NSApp, so it can be told apart from logout and restart.
         precondition(quit.target === controller && quit.action == #selector(NSApplication.terminate(_:)))
         precondition(quit.keyEquivalent == "q" && quit.keyEquivalentModifierMask == .command)
@@ -122,6 +135,49 @@ enum MenuTests {
             precondition(pending.nextSample(after: 3, observing: false, quitting: false) == 60)
             precondition(pending.nextSample(after: 3, observing: true, quitting: true) == 1)
         }
+
+        func headerLines() -> [String] {
+            let row = header.view as! NSStackView
+            let labels = row.arrangedSubviews.last as! NSStackView
+            return labels.arrangedSubviews.map { ($0 as! NSTextField).stringValue }
+        }
+
+        controller.display(active)
+        let compact = header.view!
+        precondition(headerLines() == ["Keeping Mac awake", "AC power", "Lock manually with ⌃⌘Q"])
+        let closed = state(.ac, disabled: true, owned: true, lidClosed: true)
+        controller.display(closed)
+        precondition(header.view === compact)
+        controller.display(state(.ac, disabled: true, owned: true, lidClosed: true, thermal: .fair))
+        precondition(header.view === compact)
+
+        // Toggling must reveal the latest sample even when it didn't change the compact header.
+        menu.performActionForItem(at: 5)
+        precondition(details.state == .on && header.view !== compact)
+        precondition(headerLines() == ["Keeping Mac awake", "AC power", "Lid: Closed · Thermal: Fair", "Lock manually with ⌃⌘Q"])
+        precondition(header.title.contains("Lid: Closed · Thermal: Fair"))
+        let restored = MenuController(defaults: UserDefaults(suiteName: suite)!)
+        restored.display(active)
+        precondition(restored.menu.items[5].state == .on && restored.menu.items[0].title.contains("Lid: Open · Thermal: Nominal"))
+        controller.display(closed)
+        precondition(headerLines()[2] == "Lid: Closed · Thermal: Nominal")
+        controller.display(state(.ac, disabled: false, thermal: .serious))
+        precondition(headerLines()[0] == "Paused for cooling" && headerLines()[2] == "Lid: Open · Thermal: Serious")
+        controller.display(state(.ac, disabled: false, thermal: ProcessInfo.ThermalState(rawValue: Int.max)!))
+        precondition(headerLines()[0] == "Thermal state unknown" && headerLines()[2] == "Lid: Open · Thermal: Unknown")
+
+        controller.display(state(.ac, disabled: false, lidClosed: nil, canChange: false, thermal: .critical))
+        precondition(!menu.items[2].isEnabled && !menu.items[3].isEnabled && menu.items[5...7].allSatisfy(\.isEnabled))
+        precondition(headerLines()[0] == "Lid state unknown" && headerLines()[2] == "Lid: Unknown · Thermal: Critical")
+        precondition(header.title.contains("Controls unavailable") && quit.title == "Quit AmpBull")
+        menu.performActionForItem(at: 5)
+        precondition(details.state == .off && headerLines().count == 3 && !header.title.contains("Thermal:"))
+        precondition(MenuController(defaults: defaults).menu.items[5].state == .off)
+
+        controller.display(battery)
+        let batteryHeader = header.view!
+        controller.display(state(.battery, disabled: false, automatic: false))
+        precondition(header.view === batteryHeader && menu.items[2].state == .off && menu.items[3].state == .on)
 
         withExtendedLifetime(controller) {}
         print("Menu state checks passed")

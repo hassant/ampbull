@@ -16,7 +16,7 @@ Submit only original work that you have the right to contribute. By submitting a
 
 1. Discuss larger changes in an issue first. Keep a pull request focused on one problem.
 2. Add a test for changes in behaviour. Simulate battery, heat, sensor failures and recovery; don’t change real power settings in tests.
-3. In the project folder on macOS, run `make check` as your normal user. This does not install AmpBull.
+3. In the project folder on macOS, run `make check` as your normal user. This does not install AmpBull. Use explicit failure branches for shell assertions. The system Bash 3.2 can continue after a standalone `[[ ... ]]` fails under `set -e`.
 4. Update the relevant guide if the steps or labels change. Describe what changed, why and what you verified in the pull request.
 
 AmpBull uses squash merges. A short, clear pull request title makes the history easier to follow.
@@ -25,6 +25,6 @@ AmpBull uses squash merges. A short, clear pull request title makes the history 
 
 1. Add a section at the top of [the release notes](CHANGELOG.md) using `## 1.2.3 (unreleased)` with the new version number. Use short bullets to explain what changes for users, why it matters and any update or recovery steps. Keep notes for previous versions.
 2. Match `CFBundleShortVersionString` in `Resources/Info.plist` to that version and increment `CFBundleVersion`. `make check` requires notes for the version in the built app.
-3. Before tagging, remove the unreleased marker, run `make check` and complete [physical qualification](docs/technical.md#physical-qualification) on the maintainer’s Mac with that exact candidate. A merge or passing CI alone does not publish a release.
-4. After approval, tag the tested commit and push the tag. The Release workflow builds the download and creates a draft release with those notes, **AmpBull-macOS.zip** and **SHA256SUMS**.
-5. Before publishing the draft, download its ZIP with `gh release download`, install it on the maintainer’s Mac with `./install.sh` and repeat the quick check. Then publish the draft.
+3. Before tagging, remove the unreleased marker, run `make package` and complete [physical qualification](docs/technical.md#physical-qualification) on the maintainer’s Mac with that exact candidate. A merge or passing CI alone does not publish a release.
+4. After approval, tag the tested commit and push the tag. The Release workflow creates a draft with the notes, **AmpBull-macOS.dmg**, **AmpBull-macOS.zip** and **SHA256SUMS**. A manual run only uploads test artifacts.
+5. Before publishing, verify the draft downloads against their checksums and attestations. With permission, repeat the Finder installation and removal checks on the maintainer’s Mac using the browser-downloaded image. Confirm the app version and build. Hold publication if macOS blocks setup or the service. Publish the draft only after approval.

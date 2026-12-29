@@ -16,8 +16,13 @@ for arch in $(ARCHS); do xcrun swiftc -target $$arch-apple-macosx$(MIN_OS) $(SWI
 $(if $(word 2,$(ARCHS)),lipo -create $(foreach a,$(ARCHS),$(2).$(a)) -output $(2) && rm -f $(foreach a,$(ARCHS),$(2).$(a)),mv -f $(2).$(strip $(ARCHS)) $(2))
 endef
 
-.PHONY: build test check package install uninstall
+.PHONY: build test check package install uninstall FORCE
 build: $(CLIENT) $(DAEMON)
+
+# Rebuild both binaries when switching between native and universal builds.
+.build/archs: FORCE
+	mkdir -p .build
+	@test "$$(cat $@ 2>/dev/null)" = "$(ARCHS)" || echo "$(ARCHS)" > $@
 
 $(ICON): Sources/Menu/BullIcon.swift Scripts/MakeIcon.swift Makefile
 	mkdir -p $(APP)/Contents/Resources .build/AmpBull.iconset
@@ -25,13 +30,13 @@ $(ICON): Sources/Menu/BullIcon.swift Scripts/MakeIcon.swift Makefile
 	.build/make-icon .build/AmpBull.iconset
 	iconutil -c icns -o $@ .build/AmpBull.iconset
 
-$(CLIENT): $(MENU) Sources/Client.swift Resources/Info.plist $(ICON) Makefile
+$(CLIENT): $(MENU) Sources/Client.swift Resources/Info.plist $(ICON) Makefile .build/archs
 	mkdir -p $(APP)/Contents/MacOS
 	cp Resources/Info.plist $(APP)/Contents/Info.plist
 	$(call compile,$(MENU) Sources/Client.swift,$@)
 	codesign --force --sign - --timestamp=none $(APP)
 
-$(DAEMON): $(POWER) Resources/Info.plist Makefile
+$(DAEMON): $(POWER) Resources/Info.plist Makefile .build/archs
 	mkdir -p .build
 	$(call compile,$(POWER),$@)
 	codesign --force --sign - --timestamp=none --identifier com.hassant.ampbull.powerd $@
@@ -50,6 +55,7 @@ check: build test
 	@for f in Scripts/*.sh Tests/*.sh; do /bin/bash -n "$$f" || exit 1; done
 	@if command -v shellcheck >/dev/null; then shellcheck Scripts/*.sh Tests/*.sh; fi
 	/bin/bash Tests/DeploymentTests.sh
+	/bin/bash Tests/InstallerTests.sh
 
 # Build, test and stage the prebuilt download in dist/. Used by the release workflow.
 package:

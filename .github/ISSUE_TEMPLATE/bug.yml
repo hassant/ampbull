@@ -21,5 +21,5 @@ body:
     id: versions
     attributes:
       label: Which Mac and software versions are you using?
-      description: Check Apple menu → About This Mac. Please leave out the serial number.
-      placeholder: MacBook Air, macOS 26, AmpBull 1.0.0
+      description: Choose About AmpBull in the bull menu and About This Mac in the Apple menu. Please leave out the serial number.
+      placeholder: MacBook Air, macOS 26, AmpBull 1.1.0 (5)

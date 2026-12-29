@@ -73,9 +73,13 @@ final class MenuController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let header = NSMenuItem()
     private let automatic = NSMenuItem(title: "Automatic (AC Only)", action: #selector(selectMode), keyEquivalent: "")
     private let normal = NSMenuItem(title: "Allow Normal Sleep", action: #selector(selectMode), keyEquivalent: "")
+    private let details = NSMenuItem(title: "Show Power Details", action: #selector(togglePowerDetails), keyEquivalent: "")
     private let quit = NSMenuItem(title: "", action: #selector(terminate(_:)), keyEquivalent: "q")
+    private static let showPowerDetailsKey = "showPowerDetails"
+    private let defaults: UserDefaults
     private var item: NSStatusItem?
     private var previous: MenuState?
+    private var lastHeader: (symbol: String, summary: String, active: Bool)?
     private var explicitQuit = false
     private var releaseDeadline: TimeInterval?
     private var powerToken: Int32 = -1
@@ -86,14 +90,16 @@ final class MenuController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var timer: Timer?
     private var retries = 0
 
-    override init() {
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         super.init()
+        let about = NSMenuItem(title: "About AmpBull", action: #selector(showAbout), keyEquivalent: "")
+        let help = NSMenuItem(title: "AmpBull Help", action: #selector(openHelp), keyEquivalent: "")
         header.isEnabled = false
-        automatic.target = self
-        normal.target = self
-        quit.target = self
+        details.state = defaults.bool(forKey: Self.showPowerDetailsKey) ? .on : .off
+        for item in [automatic, normal, details, about, help, quit] { item.target = self }
         menu.autoenablesItems = false
-        menu.items = [header, .separator(), automatic, normal, .separator(), quit]
+        menu.items = [header, .separator(), automatic, normal, .separator(), details, about, help, .separator(), quit]
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -160,29 +166,50 @@ final class MenuController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func display(_ state: MenuState) {
         guard state != previous else { return }
+        if state.canChange != previous?.canChange || state.automatic != previous?.automatic {
+            automatic.state = state.canChange && state.automatic ? .on : .off
+            normal.state = state.canChange && !state.automatic ? .on : .off
+            automatic.isEnabled = state.canChange
+            normal.isEnabled = state.canChange
+        }
+        let quitTitle = state.canChange && state.sensorsKnown && (state.ownsSleep || state.machine.sleepDisabled == false)
+            ? "Quit and Allow Sleep" : "Quit AmpBull"
+        if quit.title != quitTitle { quit.title = quitTitle }
         previous = state
+        displayHeader(state)
+    }
+
+    private func displayHeader(_ state: MenuState) {
         let status = state.status
         let detail = state.canChange ? status.detail : "\(status.detail) · Controls unavailable"
-        let summary = "\(status.title), \(detail)"
+        var secondary = [detail]
+        if details.state == .on {
+            let lid = state.machine.lidClosed.map { $0 ? "Closed" : "Open" } ?? "Unknown"
+            secondary.append("Lid: \(lid) · Thermal: \(state.machine.thermalDescription)")
+        }
+        let summary = ([status.title] + secondary).joined(separator: ", ")
+        let content = (symbol: status.symbol, summary: summary, active: state.keepingAwake)
+        if let lastHeader, lastHeader == content { return }
+        lastHeader = content
         let image = NSImage(systemSymbolName: status.symbol, accessibilityDescription: nil)
         image?.isTemplate = true
-        item?.button?.image = state.keepingAwake ? BullIcon.active : BullIcon.released
+        item?.button?.image = content.active ? BullIcon.active : BullIcon.released
         item?.button?.toolTip = "AmpBull: \(summary)"
         item?.button?.setAccessibilityLabel("AmpBull, \(summary)")
         item?.button?.setAccessibilityHelp("Lock the screen manually with Control-Command-Q.")
 
         let title = NSTextField(labelWithString: status.title)
         title.font = .systemFont(ofSize: NSFont.menuFont(ofSize: 0).pointSize, weight: .semibold)
-        let source = NSTextField(labelWithString: detail)
-        source.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        source.textColor = .secondaryLabelColor
-        let reminder = NSTextField(labelWithString: "Lock manually with ⌃⌘Q")
-        reminder.font = source.font
-        reminder.textColor = source.textColor
-        let labels = NSStackView(views: [title, source, reminder])
+        let labels = NSStackView(views: [title])
         labels.orientation = .vertical
         labels.alignment = .leading
         labels.spacing = 2
+        for line in secondary + ["Lock manually with ⌃⌘Q"] {
+            let label = NSTextField(labelWithString: line)
+            label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+            label.textColor = .secondaryLabelColor
+            labels.addArrangedSubview(label)
+        }
         let icon = NSImageView()
         icon.image = image?.withSymbolConfiguration(.init(pointSize: 18, weight: .medium))
         icon.contentTintColor = .labelColor
@@ -196,13 +223,25 @@ final class MenuController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         header.title = "\(summary). Lock the screen manually with Control-Command-Q."
         row.setAccessibilityLabel(header.title)
         header.view = row
+    }
 
-        automatic.state = state.canChange && state.automatic ? .on : .off
-        normal.state = state.canChange && !state.automatic ? .on : .off
-        automatic.isEnabled = state.canChange
-        normal.isEnabled = state.canChange
-        quit.title = state.canChange && state.sensorsKnown && (state.ownsSleep || state.machine.sleepDisabled == false)
-            ? "Quit and Allow Sleep" : "Quit AmpBull"
+    @objc private func togglePowerDetails(_ sender: NSMenuItem) {
+        let show = sender.state != .on
+        sender.state = show ? .on : .off
+        defaults.set(show, forKey: Self.showPowerDetailsKey)
+        if let previous { displayHeader(previous) }
+    }
+
+    @objc private func showAbout(_ sender: NSMenuItem) {
+        if #available(macOS 14.0, *) { NSApp.activate() }
+        else { NSApp.activate(ignoringOtherApps: true) }
+        NSApp.orderFrontStandardAboutPanel(sender)
+    }
+
+    @objc private func openHelp(_ sender: NSMenuItem) {
+        let address = "https://github.com/hassant/ampbull/blob/main/docs/help.md"
+        if let url = URL(string: address), NSWorkspace.shared.open(url) { return }
+        report("Could not open AmpBull Help. Open this address in your browser:\n\(address)")
     }
 
     @objc private func selectMode(_ sender: NSMenuItem) {

@@ -2,9 +2,7 @@
 
 [Home](../README.md) · [Help and removal](help.md)
 
-You’ll use Terminal once to set up AmpBull. After that, you can control it from the bull icon at the top of your screen.
-
-There are two ways to install it. Most people should [download the ready-made copy](#download-and-install). You can also [build it from source](#build-from-source) with Apple’s free developer tools.
+Use [Finder](#download-and-install) for the simplest setup. You can also [install the ZIP](#install-from-the-zip) or [build from source](#build-from-source).
 
 ## Before you start
 
@@ -15,52 +13,75 @@ There are two ways to install it. Most people should [download the ready-made co
 
 ## Download and install
 
-### 1. Open Terminal
+1. Open the [latest release](https://github.com/hassant/ampbull/releases/latest). Under **Assets**, download **AmpBull-macOS.dmg**. The same file works on Apple silicon and Intel.
+2. Read the [security guidance](#verify-your-download). Open the disk image in Finder and double-click **Install AmpBull.pkg**. Finder may hide the `.pkg` extension. [If Gatekeeper blocks AmpBull](#if-gatekeeper-blocks-ampbull), check which item macOS named.
+3. Read the introduction and follow macOS Installer. Approve the administrator request only if you trust the download. AmpBull adds an app to **Applications**, a system power service and a login item for your account.
+4. Click the bull near the clock and [check that it worked](#check-that-it-worked). You can eject the disk image. Keep it or download it again to [remove AmpBull](help.md#remove-ampbull).
 
-Press **Command + Space**, type **Terminal** and press **Return**.
+Setup selects **Automatic (AC Only)** after the service and menu start. If Installer reports a failure, leave the lid open and [check the recovery steps](help.md#installation-didnt-finish).
 
-### 2. Download and check AmpBull
+## Verify your download
 
-Paste these lines and press **Return**:
+**AmpBull has no Developer ID signature or Apple notarisation.** The disk image and Installer packages are unsigned. The app and service have ad hoc signatures for integrity. Only grant administrator access if you trust the source.
 
-```sh
-cd ~/Downloads
-curl -fLO https://github.com/hassant/ampbull/releases/latest/download/AmpBull-macOS.zip
-curl -fLO https://github.com/hassant/ampbull/releases/latest/download/SHA256SUMS
-shasum -a 256 -c SHA256SUMS
-```
-
-The last line should say **AmpBull-macOS.zip: OK**. If it says **FAILED**, stop. Delete both files and try again later.
-
-### 3. Install
-
-Paste this line and press **Return**:
+Only use [official releases](https://github.com/hassant/ampbull/releases). Finder setup needs no Terminal commands. For an additional check, compare the SHA-256 value on the release page with the file you downloaded. If it’s in **Downloads**, open Terminal and run:
 
 ```sh
-ditto -x -k AmpBull-macOS.zip . && cd AmpBull && ./install.sh
+shasum -a 256 "$HOME/Downloads/AmpBull-macOS.dmg"
 ```
 
-When Terminal asks for **Password**, type your Mac login password and press **Return**. Nothing appears while you type, not even dots. That’s normal.
+If the values differ, stop. A match means your copy agrees with the release. It cannot identify the developer or prove that a program is safe.
 
-The installer adds AmpBull to **Applications**, starts its background service and puts the menu in your login items. It selects **Automatic (AC Only)** after both parts start. If you see an error, leave the lid open and [check the recovery steps](help.md#installation-didnt-finish) before trying again.
-
-Keep the **AmpBull** folder in **Downloads**, or move it somewhere private on this Mac. You’ll need it to remove AmpBull. Then [check that it worked](#check-that-it-worked).
-
-### Why Terminal and not a browser download?
-
-AmpBull isn’t signed with an Apple Developer ID yet. When a browser downloads a file, macOS marks it as coming from the internet. macOS can then block unsigned software, including AmpBull’s background service. Files that `curl` downloads in Terminal don’t get that mark. The checksum in step 2 is how you know the download is the one GitHub built.
-
-If you downloaded the ZIP with a browser, `./install.sh` stops before changing anything. Delete that copy and use the steps above. Don’t turn off macOS security features to install AmpBull.
-
-If macOS still says AmpBull can’t be opened, and you downloaded it from this project with a passing checksum, you can allow it once. Choose **Apple menu → System Settings → Privacy & Security**, scroll to **Security** and click **Open Anyway**. The button only appears for about an hour after macOS blocks the app. See Apple’s guide to [opening an app from an unknown developer](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac).
-
-### Optional: check where the download was built
-
-GitHub records which workflow built each download. If you have the [GitHub CLI](https://cli.github.com), run this in the same folder:
+To check which GitHub workflow built a file, you can also use the [GitHub CLI](https://cli.github.com) before opening the file:
 
 ```sh
-gh attestation verify AmpBull-macOS.zip --repo hassant/ampbull
+gh attestation verify "$HOME/Downloads/AmpBull-macOS.dmg" --repo hassant/ampbull
 ```
+
+## If Gatekeeper blocks AmpBull
+
+Use these steps only for a developer identity warning on a Mac where you can approve software. First [check the disk image](#verify-your-download) against the checksum for the same release. **Stop** if the checksum differs, macOS reports damage or malware, or your organisation blocks the software. On a managed Mac, ask IT.
+
+1. In Finder, try to open the item you need. For setup, that’s **Install AmpBull.pkg** inside the disk image. For removal, it’s **Remove AmpBull.pkg**. If macOS names **AmpBull.app**, open it from **Applications**.
+2. Dismiss the warning. Choose **Apple menu → System Settings → Privacy & Security** and scroll to **Security**.
+3. Find the message naming that exact item. Choose **Open Anyway**. Some versions show **Open** first. Confirm the item’s name again and authenticate if macOS asks.
+4. Continue in Installer or return to the bull menu. If the power service fails to start, keep the lid open and [check the Installer log](help.md#installation-didnt-finish).
+
+Apple shows this option for about an hour after the blocked attempt. If it’s missing, try opening the same item once more. If it’s still missing, stop. Leave Gatekeeper enabled. See [Apple’s guide to opening a specific app](https://support.apple.com/en-au/guide/mac-help/mh40616/mac) and [Apple’s explanation of security alerts](https://support.apple.com/en-us/102445).
+
+**Optional Terminal check:** To see whether your browser marked the disk image as downloaded, run:
+
+```sh
+xattr -p com.apple.quarantine "$HOME/Downloads/AmpBull-macOS.dmg"
+```
+
+This only reads the download marker. `No such xattr` means the marker is absent. Neither result establishes trust. Leave the marker intact. The ZIP installer’s quarantine check is separate from Finder’s approval prompt.
+
+## Install from the ZIP
+
+This option uses Terminal and needs no developer tools. Read [the security guidance](#verify-your-download) first. The commands download the latest ZIP and checksums into a new folder in **Downloads**. They check only the ZIP and stop on any error.
+
+Press **Command + Space**, type **Terminal** and press **Return**. Paste the entire block together:
+
+```sh
+(
+  set -e -o pipefail
+  folder=$(mktemp -d "$HOME/Downloads/AmpBull.XXXXXXXX")
+  cd "$folder"
+  base=https://github.com/hassant/ampbull/releases/latest/download
+  curl -q -fsSLO --proto '=https' "$base/AmpBull-macOS.zip"
+  curl -q -fsSLO --proto '=https' "$base/SHA256SUMS"
+  grep -E '^[0-9a-f]{64}  AmpBull-macOS\.zip$' SHA256SUMS | shasum -a 256 -c -
+  ditto -x -k AmpBull-macOS.zip .
+  ./AmpBull/install.sh
+)
+```
+
+For an optional provenance check, insert `gh attestation verify AmpBull-macOS.zip --repo hassant/ampbull` immediately before the `ditto` line.
+
+Look for **AmpBull-macOS.zip: OK** before the password prompt. Type your Mac login password and press **Return**. Nothing appears while you type. Keep the extracted **AmpBull** folder with `uninstall.sh` for removal. [Check the bull menu](#check-that-it-worked).
+
+If the check fails or the installer reports quarantined files, stop. Don’t remove security attributes. See [installation help](help.md#installation-didnt-finish).
 
 ## Build from source
 
@@ -99,12 +120,12 @@ Paste this line and press **Return**:
 make install
 ```
 
-AmpBull builds and checks itself first. You’ll see lines of text scroll past. When Terminal asks for **Password**, type your Mac login password and press **Return**. The rest works the same as the [download](#3-install).
+AmpBull builds and checks itself first. When Terminal asks for **Password**, type your Mac login password and press **Return**. Setup adds the system service and menu, then selects **Automatic (AC Only)**.
 
 ## Check that it worked
 
 Look for the **bull head** near the clock. Click it. With the charger connected and the Mac at a normal temperature, you should see **Keeping Mac awake** and **AC power**.
 
-You can close Terminal now. Before you close the lid, press **Control + Command + Q** and wait for the lock screen. Keep the Mac on a hard, ventilated surface.
+From 1.1, choose **About AmpBull** to confirm the version and build. **Show Power Details** adds the lid and thermal state to the menu. Before closing the lid, press **Control + Command + Q** and wait for the lock screen. Keep the Mac on a hard, ventilated surface.
 
 [Using AmpBull](../README.md#your-first-minute-with-ampbull) · [I can’t find the bull](help.md#i-cant-find-the-bull)

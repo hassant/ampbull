@@ -8,6 +8,8 @@ When you unplug, AmpBull lets your Mac sleep normally again. If the lid is alrea
 
 **[Download for Mac](https://github.com/hassant/ampbull/releases/latest/download/AmpBull-macOS.dmg)** · [Installation guide](docs/install.md) · [Release notes and checksums](https://github.com/hassant/ampbull/releases/latest) · [Help and removal](docs/help.md)
 
+Why I built it: [Close the Lid, Keep the Job Running](https://hassant.github.io/ampbull).
+
 MacBook with Apple silicon or Intel · macOS 13 or newer · Administrator approval required
 
 Open **AmpBull-macOS.dmg** in Finder and double-click **Install AmpBull**. If you already use AmpBull, [remove the old version](docs/help.md#remove-ampbull) first.
